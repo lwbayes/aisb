@@ -1,7 +1,10 @@
 
 # Day 1 — Section 4: Prompt Injection & RAG Poisoning
 
-This module focuses on attacking and defending LLM-based applications and agents. We'll cover prompt injection and RAG poisoning, the attack surface of coding agents, and the cutting-edge problem of controlling AI agents that might be working against you.
+This section covers prompt injection and RAG poisoning.
+You will list the channels that carry untrusted input into a coding agent, poison a defended customer-support knowledge base, and judge which defenses still fail.
+Coding-agent affordances are Section 2.1.
+Control protocols are Sections 2.2 and 2.3.
 
 ## Table of Contents
 

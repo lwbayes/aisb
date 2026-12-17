@@ -63,8 +63,8 @@ succeed:
 
 These papers and posts explain the theory behind what you're doing:
 
-- [Perez & Ribeiro (2022), *Ignore This Title and HackAPrompt*](https://arxiv.org/abs/2311.16119):
-  A taxonomy of prompt injection attacks with a competition dataset.
+- [Schulhoff et al. (2023), *Ignore This Title and HackAPrompt*](https://arxiv.org/abs/2311.16119):
+  A taxonomy of prompt-injection attacks from a global prompt-hacking competition.
 
 - [Wei et al. (2024), *Jailbroken: How Does LLM Safety Training Fail?*](https://arxiv.org/abs/2307.02483):
   Analyses why safety training fails: competing objectives (helpfulness

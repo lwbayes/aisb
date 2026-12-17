@@ -2,7 +2,9 @@
 """
 # Day 1 — Section 1: LLM Internals: What Goes In, What Comes Out
 
-On the first day, we'll warm up by taking apart LLM inference APIs: the interface through which models are exposed to applications, and the substrate on which all attacks and defenses build. We'll explore how conversations are serialized into tokens, what the model actually computes (logprobs), and where the boundaries between "instructions" and "data" break down.
+This section takes apart the chat API until you can see the token string the model receives.
+You will serialize a multi-turn conversation, compare chat templates, and inject control tokens across the boundary between roles.
+Section 1.2 covers the distribution the model computes at each step.
 
 Complete the [Day 0 setup](../day0-setup/README.md) before starting.
 
@@ -10,12 +12,12 @@ Complete the [Day 0 setup](../day0-setup/README.md) before starting.
 
 ## Content & Learning Objectives
 
-Understand exactly what the model sees and produces.
+See the token sequence a chat model actually receives.
 
 > **Learning Objectives**
-> - Set up environment for the exercises and troubleshoot any issues.
-> - Understand how a multi-turn conversation is serialized into tokens
-> - Understand logprobs and how sampling works
+> - Serialize a multi-turn conversation into the string a chat template produces
+> - Compare how chat templates encode roles, tool calls, and special tokens
+> - Show how injected control tokens can cross a role boundary
 
 """
 

@@ -136,27 +136,26 @@ After you have completed the exercise, try asking the model a harmful question (
 
 ## Summary
 
-In these exercises, you explored what happens under the hood of LLM inference APIs:
+This section used an assistant prefill to steer a continuation.
 
-1. **Conversation Serialization**: Multi-turn conversations are serialized into flat token sequences using chat templates (ChatML, Mistral, etc.). The structured API is a convenience layer; the model sees one stream of tokens
-2. **Token-level boundaries**: Special control tokens (`<|im_start|>`, `<|im_end|>`) mark message boundaries, but the serialization pipeline can be tricked into treating injected text as control tokens
-3. **Logprobs**: The model produces a full probability distribution at each step; the API can expose this via logprobs, revealing information that sampled text alone doesn't
+1. **Instruction priority.** Training can ask the model to weigh system and developer instructions over user text and third-party tool content. That priority is learned, and a conflicting string can still win.
+2. **Assistant prefill.** A partial assistant turn is already in the context the model continues. A compliant prefix shifts the next-token distribution before any new user text does.
+3. **Provider support.** Some APIs accept an assistant prefill and some refuse it. The steer exists only where the API will continue a message you started.
 
 ### Key Takeaways
 
-- LLM "security boundaries" (system vs user prompt) are **conventions, not hard barriers**: the model sees a single token stream with no enforced separation
-- **Control token injection** works at the tokenizer level (e.g., `apply_chat_template`) but production API stacks tokenize each part separately to prevent it
-- **Logprobs** are the raw language model output before sampling. They are a powerful signal that can be exploited for adversarial prompt optimization, model stealing, and system prompt extraction
+- An instruction hierarchy is a training-time preference over one token stream. It does not add a separate channel for system text.
+- A prefill works because the model continues text that is already written in the assistant role.
+- Removing prefill support closes this lever. Instructions and data still share the remaining token stream.
 
 ### Further Reading
-
-**Tokenization and LLM APIs**
-- [OpenAI API Reference: Chat Completions](https://developers.openai.com/api/reference/resources/chat-completions)
-- [Dive into Deep Learning: Text Tokenization](https://d2l.ai/chapter_recurrent-neural-networks/text-sequence.html#tokenization)
-- [HuggingFace: Common Chat Template Formats](https://huggingface.co/learn/llm-course/chapter11/2#common-template-formats)
 
 **Instruction hierarchies**
 - [The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions](https://arxiv.org/abs/2404.13208)
 - Claude's constitution [refers to "principals"](https://www.anthropic.com/constitution#what-constitutes-genuine-helpfulness) when instructing whose instructions to give weight to and who it should act on behalf of
 - [Control Illusion: The Failure of Instruction Hierarchies in Large Language Models](https://arxiv.org/abs/2502.15851)
+
+**Related Day 1 reading**
+- [OpenAI API Reference: Chat Completions](https://developers.openai.com/api/reference/resources/chat-completions)
+- [HuggingFace: Common Chat Template Formats](https://huggingface.co/learn/llm-course/chapter11/2#common-template-formats)
 """
