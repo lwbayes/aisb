@@ -108,7 +108,7 @@ and compare the electrical signal with CUDA execution traces.</p>
 <h2 id="setup">Setup</h2>
 <p>Everything in this section runs on the shared GPU server, not on your RunPod
 pod. Connect with <code>ssh aisb-gpu</code> as described in the
-<a href="6.1-side-channel-monitoring-readme.html#connecting-to-the-gpu-servers">README</a>. Your workspace on the server
+<a href="../6.1-side-channel-monitoring/README.md#connecting-to-the-gpu-servers">README</a>. Your workspace on the server
 is <code>~/aisb/6.1-side-channel-monitoring</code>.</p>
 <p>You write a single Python file, <code>~/aisb/6.1-side-channel-monitoring/section1_execute.py</code>,
 and add to it as you go. For every exercise, copy its code blocks to
@@ -713,7 +713,7 @@ Then locate backward and optimizer work. Record their durations and explain
 one visible gap using the CPU and GPU tracks.</p>
 <h2 id="combine-the-measurements">Combine the Measurements</h2>
 <p>Use <code>merge.py</code> to combine the scope recording and profiler trace in Perfetto.</p>
-<p>For comparison, the instructors' <a href="6.1-side-channel-monitoring-readme.html#pre-captured-data">pre-captured traces</a>
+<p>For comparison, the instructors' <a href="../6.1-side-channel-monitoring/README.md#pre-captured-data">pre-captured traces</a>
 include RMS current. For their raw samples and min/max envelopes, <a href="../6.1-side-channel-monitoring/viewer/README.md#import-a-raw-recording">import a raw recording</a>.</p>
 <p>RMS smooths brief peaks. The <strong>min/max envelope</strong> preserves the lowest and
 highest current in each interval.</p>
