@@ -164,9 +164,10 @@ def day_number(rel: Path) -> int:
 
 def convert(rel: Path, pages: dict[str, str]) -> tuple[str, str]:
     text = (ROOT / rel).read_text(encoding="utf-8")
+    # Slug the real heading text, including inline code, before that code is masked.
+    text = stamp_headings(text)
     text, slots = mask_code(text)
     text = rewrite_links(text, rel, pages)
-    text = stamp_headings(text)
     text = extract_math(text)
     text = HTML_BLOCK_RE.sub(r'<\1 markdown="1"', text)
     text = unmask_code(text, slots)
@@ -235,7 +236,15 @@ def stamp_headings(text: str) -> str:
     """Match the slugs the instruction TOC already links to."""
     counters: dict[str, int] = {}
     lines = []
+    in_fence = False
     for line in text.splitlines():
+        if line.startswith("```"):
+            in_fence = not in_fence
+            lines.append(line)
+            continue
+        if in_fence:
+            lines.append(line)
+            continue
         match = HEADING_RE.match(line)
         if match is None or "{#" in line:
             lines.append(line)
@@ -344,7 +353,12 @@ def slice_self_study() -> str:
     end = text.find("## License")
     if start < 0:
         return ""
-    return text[start:end if end > start else None]
+    chunk = text[start:end if end > start else None]
+    # That heading lives in the root README, above the slice copied onto the index.
+    return chunk.replace(
+        "](#completing-exercises)",
+        "](../README.md#completing-exercises)",
+    )
 
 
 def write_page(
