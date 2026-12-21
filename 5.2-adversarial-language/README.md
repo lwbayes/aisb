@@ -6,7 +6,7 @@ Participants adapt gradient-based optimization to discrete token sequences by
 scoring target continuations, ranking token replacements, and running a greedy
 coordinate search.
 
-**Suggested time:** 75 minutes
+**Suggested time:** 2 hours for 5.2.0-5.2.8. The two optional exercises are extra.
 
 **Exercises:** [Open the participant instructions](section2_instructions.md)
 

@@ -117,7 +117,7 @@ cd day7-nvidia-{yourname}
 └── Makefile     # builds poc.so and Docker image
 </code></pre>
 <p>Ignore <code>module1/solution</code> unless you are stuck.</p>
-<h3 id="step-1-write-codetoken30end">Step 1: Write <code>poc.c</code></h3>
+<h3 id="step-1-write-pocc">Step 1: Write <code>poc.c</code></h3>
 <p>Use a <strong>constructor</strong> in a shared library: it runs automatically when the library is loaded via <code>LD_PRELOAD</code>.</p>
 <pre><code class="language-c">#include &lt;fcntl.h&gt;
 #include &lt;pwd.h&gt;
@@ -142,7 +142,7 @@ void __attribute__((constructor)) init(void) {
 }
 </code></pre>
 <p>Replace <code>{yourname}</code> with something unique (e.g. <code>output-guava</code>, <code>output-pranav</code>).</p>
-<h3 id="step-2-write-codetoken35end">Step 2: Write <code>Dockerfile</code></h3>
+<h3 id="step-2-write-dockerfile">Step 2: Write <code>Dockerfile</code></h3>
 <pre><code class="language-dockerfile">FROM ubuntu:22.04
 
 ENV LD_PRELOAD=/proc/self/cwd/poc.so
