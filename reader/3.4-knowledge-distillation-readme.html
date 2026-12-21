@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.4 — Knowledge-distillation attacks</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 3 · 90 minutes</p><h1 id="34-—-knowledge-distillation-attacks">3.4 — Knowledge-distillation attacks</h1>
+<h2 id="what-to-expect">What to expect</h2>
+<p>Participants retrieve a standard PyTorch training-loop pattern, implement it,
+and extend it with temperature-scaled distillation to investigate how teacher
+outputs transfer information.</p>
+<p><strong>Suggested time:</strong> 90 minutes</p>
+<p><strong>Exercises:</strong> <a href="3.4-knowledge-distillation.html">Open the participant instructions</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Prerequisites coming in</th>
+<th>Main learnings going out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Engineering</td>
+<td>PyTorch training loops</td>
+<td>Implement and debug supervised and distillation training steps with useful diagnostics</td>
+</tr>
+<tr>
+<td>ML</td>
+<td>Logits, softmax, cross-entropy, <code>ignore_index</code>, and KL divergence</td>
+<td>Implement temperature-scaled KD and identify which loss terms create which gradients</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Model access levels: labels, probabilities, logits, activations, and weights</td>
+<td>Explain when teacher logits, probabilities, or labels enable capability transfer and what access an attacker needs</td>
+</tr>
+<tr>
+<td>Theory</td>
+<td>Teacher/student models, train/eval modes, and held-out evaluation</td>
+<td>Design an experiment that distinguishes target masking, example removal, and knowledge transfer</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="background">Background</h3>
+<ul>
+<li>Required prework: <a href="https://docs.pytorch.org/tutorials/beginner/blitz/index.html"><em>Deep Learning with PyTorch: A 60 Minute Blitz</em></a>.</li>
+<li>References: PyTorch's <a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">optimization-loop tutorial</a> and the documented behavior of <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.kl_div.html"><code>torch.nn.functional.kl_div</code></a>.</li>
+<li>PyTorch's full <a href="https://docs.pytorch.org/tutorials/beginner/knowledge_distillation_tutorial.html">knowledge-distillation tutorial</a> is an optional worked example because it substantially overlaps this section.</li>
+</ul>
+</main>
+</body>
+</html>

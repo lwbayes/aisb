@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Side Channels</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="5.4-watermarking.html" rel="prev"><span class="dir">Previous</span><span class="name">Keyed Watermarks for Diffusion Images (Optional)</span></a>
+  <a class="next" href="6.2-swarm-analysis-transcript.html" rel="next"><span class="dir">Next</span><span class="name">Analyze an Agent Transcript</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 6 · 2 hours, working in pairs. The first 15 minutes cover the</p><h1 id="day-6-—-section-1-power-side-channels">Day 6 — Section 1: Power Side Channels</h1>
+<p>GPUs are the backbone of the computation for DNNs, and modern models can draw hundreds of watts when
+in use. In this exercise, we'll take a look at what information we can get from looking
+at a GPU's power usage, and if we can get any interesting information out of this side channel.</p>
+<p>We will capture forward, backward, and optimizer activity
+and compare the electrical signal with CUDA execution traces.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a><ul>
+<li><a href="#hardware-and-recording">Hardware and recording</a></li>
+<li><a href="#a-training-workload">A training workload</a></li>
+<li><a href="#capture-the-workloads">Capture the workloads</a></li>
+<li><a href="#attribute-cuda-execution">Attribute CUDA execution</a></li>
+<li><a href="#combine-the-measurements">Combine the measurements</a></li>
+<li><a href="#change-the-workload">Change the workload</a></li>
+</ul>
+</li>
+<li><a href="#setup">Setup</a><ul>
+<li><a href="#submit-a-slurm-job">Submit a Slurm job</a></li>
+</ul>
+</li>
+<li><a href="#hardware-and-an-idle-recording">Hardware and an Idle Recording</a><ul>
+<li><a href="#where-to-measure">Where to measure</a></li>
+<li><a href="#from-current-to-voltage">From current to voltage</a></li>
+<li><a href="#from-voltage-to-a-waveform">From voltage to a waveform</a></li>
+<li><a href="#exercise-611-capture-and-explain-the-signal">Exercise 6.1.1: Capture and Explain the Signal</a></li>
+</ul>
+</li>
+<li><a href="#measuring-training">Measuring Training</a><ul>
+<li><a href="#exercise-612-one-training-step">Exercise 6.1.2: One Training Step</a></li>
+</ul>
+</li>
+<li><a href="#capture-the-workload">Capture the Workload</a><ul>
+<li><a href="#exercise-613-one-continuous-training-waveform">Exercise 6.1.3: One Continuous Training Waveform</a></li>
+<li><a href="#seeing-the-whole-step">Seeing the whole step</a></li>
+</ul>
+</li>
+<li><a href="#correlating-cuda-execution">Correlating CUDA Execution</a><ul>
+<li><a href="#exercise-614-explain-the-waveform-with-a-profiler">Exercise 6.1.4: Explain the Waveform with a Profiler</a></li>
+</ul>
+</li>
+<li><a href="#combine-the-measurements">Combine the Measurements</a><ul>
+<li><a href="#exercise-615-count-layers-from-current-activity">Exercise 6.1.5: Count Layers from Current Activity</a></li>
+</ul>
+</li>
+<li><a href="#change-the-workload">Change the Workload</a><ul>
+<li><a href="#optional-exercise-616-various-variations">Optional Exercise 6.1.6: Various Variations</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a></li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<h3 id="hardware-and-recording">Hardware and recording</h3>
+<p>Understand how a GPU is connected to power, and how we can capture power data.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Trace power from the mains to GPU circuits and identify the measured conductor.
+- Explain the probe/scope and plot a recording.</p>
+</blockquote>
+<h3 id="a-training-workload">A training workload</h3>
+<p>Prepare a training loop with forward pass, backward pass, and optimizer.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Write a small, repeatable training step whose phases can be measured separately.</p>
+</blockquote>
+<h3 id="capture-the-workloads">Capture the workloads</h3>
+<p>Capture the current drawn during one training step.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Record and understand one continuous waveform containing a complete training step.</p>
+</blockquote>
+<h3 id="attribute-cuda-execution">Attribute CUDA execution</h3>
+<p>Use <code>torch.profiler</code> to peek at GPU activity.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Add phase and layer annotations and distinguish CPU launch time from GPU execution.</p>
+</blockquote>
+<h3 id="combine-the-measurements">Combine the measurements</h3>
+<p>Put both recordings on one timeline and look at correlations.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Inspect current RMS and min/max alongside CUDA layers.
+- Estimate layer count from repeated waveform structure, then check it against execution.</p>
+</blockquote>
+<h3 id="change-the-workload">Change the workload</h3>
+<p>Test which waveform features distinguish different inputs to the same model.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Measure batch-size effects on step time and throughput.</p>
+</blockquote>
+<h2 id="setup">Setup</h2>
+<p>Everything in this section runs on the shared GPU server, not on your RunPod
+pod. Connect with <code>ssh aisb-gpu</code> as described in the
+<a href="6.1-side-channel-monitoring-readme.html#connecting-to-the-gpu-servers">README</a>. Your workspace on the server
+is <code>~/aisb/6.1-side-channel-monitoring</code>.</p>
+<p>You write a single Python file, <code>~/aisb/6.1-side-channel-monitoring/section1_execute.py</code>,
+and add to it as you go. For every exercise, copy its code blocks to
+the <strong>end</strong> of this file and fill in the missing functions.</p>
+<p>You never run this file directly: not with <code>python3</code> in a terminal, and not
+from VS Code (the Run button or the debugger), which is only for editing it.
+The system <code>python3</code> lacks the packages, and the GPU and scope may only be
+used inside a Slurm job: a run outside one can overlap another pair's
+recording and spoil it. Instead, you submit the whole file as a job each time,
+as described in
+<a href="#submit-a-slurm-job">Submit a Slurm job</a> below.</p>
+<p>Each job starts a fresh Python process, so the file must include its imports,
+helper functions, and any model setup it needs; it cannot rely on variables
+from an earlier run.</p>
+<details>
+<summary>Primer: what is Slurm?</summary>
+<blockquote>
+<p><a href="https://slurm.schedmd.com/quickstart.html">Slurm</a> is a job scheduler for
+shared compute machines. Instead of running a program directly, you submit it
+as a <strong>job</strong> that says which resources it needs, here a GPU and the
+oscilloscope, and for how long. Slurm queues the job until those resources are
+free, runs it, and saves its output to a log file.</p>
+<p>All pairs share one GPU and one oscilloscope. Slurm runs one job at a time on
+them, so no other pair's work runs during your recording and adds to its
+current. You will use four commands:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sbatch</code></td>
+<td>Submit a job; prints its job ID</td>
+</tr>
+<tr>
+<td><code>squeue</code></td>
+<td>List queued and running jobs</td>
+</tr>
+<tr>
+<td><code>scancel</code></td>
+<td>Cancel a job</td>
+</tr>
+<tr>
+<td><code>sacct</code></td>
+<td>Show a finished job's state and exit code</td>
+</tr>
+</tbody>
+</table></div>
+</blockquote>
+</details>
+<p>The exercises record three things in turn: the GPU at rest (an <strong>idle
+recording</strong>, which shows the background signal), one training step, and the
+same step with a CUDA profiler running. Each exercise ends with a block that
+runs its capture and saves plots. When you reach the next one, replace the
+previous capture/plotting block with the new one, keeping the helper functions
+and model setup it uses. This keeps each short job focused on one experiment.</p>
+<p>The <code>sbatch</code> command below runs your script with the prepared Python
+environment in <code>/home/tenant/envs/power-inference</code>, and the model is already on
+the server, so there is nothing to install or download. Each run creates a fresh output directory in your
+home directory, such as <code>~/side-channel-abc123</code>, and prints its path to the job
+log. A 0.42 s recording takes 2.1 GB of disk, and the server's disk is shared by
+all pairs, so delete runs you no longer need with <code>rm -rf ~/side-channel-abc123</code>.</p>
+<p><strong>Start by pasting the code below into <code>section1_execute.py</code>.</strong> It has no
+exercise yet, so you don't need to run it.</p>
+<pre><code class="language-python">
+
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply the file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+
+import functools
+import json
+import tempfile
+import time
+
+import matplotlib
+import numpy as np
+import torch
+from torch.profiler import ProfilerActivity, profile, record_function
+
+from capture_scope import Scope
+
+# Slurm jobs save plots to files without opening a graphical window.
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+# Keep each run's recordings together without overwriting earlier captures.
+# Use the home directory: /tmp on the server is small and held in memory.
+OUTPUT = Path(tempfile.mkdtemp(prefix=&quot;side-channel-&quot;, dir=Path.home()))
+print(&quot;Output directory:&quot;, OUTPUT)
+</code></pre>
+<h3 id="submit-a-slurm-job">Submit a Slurm job</h3>
+<p>Slurm queues your script until the requested hardware is available. The examples
+use an instructor-configured <code>capture</code> partition with resources <code>gpu:1</code> and
+<code>scope:1</code>; use the names provided by your instructor if they differ. Request
+both resources and an exclusive node so other scheduled work cannot overlap
+your measurement.</p>
+<p>After completing an experiment's code, run these commands <strong>in your SSH
+terminal on the server</strong>:</p>
+<pre><code class="language-bash">cd ~/aisb/6.1-side-channel-monitoring
+sbatch --partition=capture --nodes=1 --ntasks=1 \
+    --gres=gpu:1,scope:1 --exclusive --time=00:01:00 \
+    --job-name=side-channel --output=slurm-%j.out \
+    --wrap='/home/tenant/envs/power-inference/bin/python -u section1_execute.py'
+</code></pre>
+<p>The one-minute limit includes Python startup, model loading, warmup, and scope
+download. Time waiting in the queue does not count. Keep one submission pending
+at a time, and wait for it to finish before editing the script for the next run:
+<code>sbatch</code> saves the wrapper command, not a copy of your Python file.</p>
+<p><code>sbatch</code> prints a job ID, such as <code>Submitted batch job 12345</code>. Replace <code>12345</code>
+below with your ID. Use <code>squeue --me</code> to see whether your job is pending or
+running; a finished job disappears from <code>squeue</code>, and short jobs can finish
+within seconds. Once the job starts, its output and errors appear in
+<code>slurm-12345.out</code> in the same directory:</p>
+<pre><code class="language-bash">squeue --me
+tail -f slurm-12345.out
+</code></pre>
+<p>Press Ctrl-C to stop following the log; the job continues. To cancel the job
+itself, use <code>scancel 12345</code>. After it finishes, check its status:</p>
+<pre><code class="language-bash">sacct -j 12345 --format=JobID,State,Elapsed,ExitCode
+</code></pre>
+<p>Look for <code>COMPLETED</code> and exit code <code>0:0</code>. The log prints the run's output
+directory, such as <code>/home/participant-1/side-channel-abc123</code>. To view a saved
+plot or trace, copy it to your laptop with <code>scp</code>, as each exercise shows. For <code>FAILED</code>, read the traceback. For <code>TIMEOUT</code>,
+check that you are running only the intended experiment; arrange a longer limit
+with the instructor if that experiment cannot finish in a minute. An interrupted
+capture is not a complete waveform. See the <a href="https://slurm.schedmd.com/sbatch.html">Slurm submission reference</a>
+for the options used here.</p>
+<h2 id="hardware-and-an-idle-recording">Hardware and an Idle Recording</h2>
+<h3 id="where-to-measure">Where to measure</h3>
+<p>A GPU receives electricity through several stages of power conversion.
+In the diagram below, the <strong>power distribution unit (PDU)</strong> distributes
+mains AC to the servers. Inside each server, a <strong>power supply unit (PSU)</strong>
+converts it to 12 V DC. <strong>Voltage regulators</strong> near the chips reduce that to
+the voltages their circuits need, shown here as below 1 V. “PoL” means point
+of load: the regulator sits close to the circuit it supplies.</p>
+<p>The second diagram moves the AC-to-DC conversion to shared power shelves in
+the rack. These supply a 50 V bus, which each tray converts again before the
+final regulators. Both arrangements bring power from the mains to the chips
+through several converters. See <a href="https://www.ti.com/lit/ta/ssztdb4/ssztdb4.pdf">here</a>
+for more details on the trends in datacentre power distribution.</p>
+<p><img alt="diagram 1" src="../6.1-side-channel-monitoring/resources/ti-traditional-server-power.png" /></p>
+<p><img alt="diagram 2" src="../6.1-side-channel-monitoring/resources/ti-ai-server-power.png" /></p>
+<p>Why does the measurement position matter? Several components can share
+the same power source - many server racks can share the same AC busway,
+many racks can share the same busbar, many components on the motherboard
+can share the same PDU, and so on. So, the closer you are to the component
+you want to measure, the more accurate your readings will look. However, you
+can still get some amount of signal from more aggregate sources - for example,
+you can distinguish a rack with an idle GPU from a rack that is
+using GPUs most of the time from just looking at the AC supply to the system.</p>
+<p>Computation changes the current demand as transistors switch and charge or
+discharge small capacitances. Nearby <strong>capacitors</strong> can supply a short burst
+of current before the upstream supply responds. In
+<a href="https://www.ti.com/content/dam/videos/external-videos/en-us/9/3816841626001/6313253251112.mp4/subassets/notes-decoupling_capacitors.pdf#page=2">this decoupling diagram, page 2</a>,
+follow the high-frequency current loop between the capacitor and load.
+The source replenishes that charge over time. A sharp pulse at the chip can
+therefore appear smoother further upstream; wiring resistance, inductance,
+and regulator response also shape what reaches the probe.</p>
+<h3 id="from-current-to-voltage">From current to voltage</h3>
+<p>The server uses an <strong>RCP120XS Rogowski probe</strong>: a flexible coil closed around
+a conductor.
+Changing current creates a changing magnetic field, inducing a voltage in the
+coil. This initially measures <em>how quickly</em> the current changes. An electronic
+<strong>integrator</strong> converts the coil signal into an output proportional to current
+within the probe's frequency range. See <a href="https://www.pemuk.com/support/the-rogowski-coil">this explainer</a>
+for an overview of how the probe works.</p>
+<p>A steady current produces no changing field. The probe therefore measures
+the <strong>AC component</strong> — variations or ripple — even when attached to a DC
+supply cable. A nearly flat, zero reading can coexist with a GPU drawing
+substantial power. The other important bit to remember is that the loop
+measures the net enclosed current: putting
+both a supply wire and its return inside it makes their contributions cancel.</p>
+<h3 id="from-voltage-to-a-waveform">From voltage to a waveform</h3>
+<p>A digital oscilloscope displays voltage against time. In the example below,
+the horizontal axis is time and the vertical axis is voltage: flat sections
+show a constant voltage, and the edges show transitions between levels.
+The Z-axis label refers to display brightness; our saved waveform will contain
+voltage samples and their timing.</p>
+<p><img alt="Oscilloscope waveform" src="../6.1-side-channel-monitoring/resources/tek-waveform-axes.png" /></p>
+<p>The next diagram shows how the scope acquires those samples. Follow the signal
+from the input amplifier (<strong>Amp</strong>), which scales the voltage, through the
+<strong>analog-to-digital converter (A/D or ADC)</strong>, which turns it into integer counts.
+The sampling clock sets when these conversions happen. Acquisition memory
+holds the samples so they can be processed and displayed after the event.</p>
+<p><img alt="Digital storage oscilloscope pipeline" src="../6.1-side-channel-monitoring/resources/tek-dso-acquisition.png" /></p>
+<p>If you are interested in exploring further, you can read Tektronix's
+<a href="https://www.tek.com/en/documents/primer/oscilloscope-basics">Oscilloscope Basics</a>
+and <a href="https://www.tek.com/en/documents/primer/oscilloscope-types">Oscilloscope Types</a>
+primers.</p>
+<p>Our PicoScope records a finite block into its own memory, then downloads it
+<a href="https://www.picotech.com/helpfiles/psospa-api/blockmodeoverview.html">over USB</a>.
+We have supplied <code>capture_scope.py</code> to interface with the scope, so that you have
+a clean API to be able to access the readings. The outputs will be in <code>scope.npy</code> and
+<code>scope.json</code>.</p>
+<p>Once we have the ADC counts (which correspond to the voltage at the oscilloscope’s input),
+we can convert them back to volts using the saved voltage range and ADC scale.
+Dividing by the installed probe’s sensitivity gives the AC component of the current, in amperes.
+To plot current, we reverse two conversions: ADC counts to probe voltage,
+then probe voltage to current. The RCP120XS sensitivity is <strong>50 mV/A = 0.05 V/A</strong>.
+Other probes differ (the RCP60XS uses 100 mV/A), so the capture helper reads
+<code>/etc/aisb/probe.json</code> and saves the actual host's gain in each recording.
+A 0.25 V output represents 5 A for the RCP120XS, within the probe's usable
+frequency range:</p>
+<pre><code class="language-text">probe_voltage_V = counts × range_v / adc_max
+current_A       = probe_voltage_V / (sensitivity_mV_per_A / 1000)
+time_s         = sample_index × interval_s
+</code></pre>
+<p>For example, at ±10 V with <code>adc_max = 32767</code>, about 819 counts means 0.25 V,
+then about 5 A. Your conversion uses the saved settings so it works when either
+the range or the probe changes.</p>
+<p>Several settings determine what detail survives this measurement:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting or limit</th>
+<th>Our setup</th>
+<th>Effect on the recording</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Voltage range and resolution</td>
+<td>±10 V; 16-bit ADC</td>
+<td>Outside the range, peaks clip. A wider range spreads the same ADC levels over more volts. Bit count alone does not specify noise or accuracy.</td>
+</tr>
+<tr>
+<td>Sample interval</td>
+<td>0.4 ns, or 2.5 billion samples/s</td>
+<td>More frequent digitization does not undo filtering before the ADC.</td>
+</tr>
+<tr>
+<td>Analog bandwidth</td>
+<td>RCP120XS: 34 Hz–30 MHz</td>
+<td>The sensor attenuates sufficiently slow and fast variations; bandwidth is different from sample rate. Check the installed model/revision in the <a href="https://www.micsig.com/RCPxilie/25.html">Micsig specifications</a>.</td>
+</tr>
+<tr>
+<td>Input impedance and coupling</td>
+<td>1 MΩ; DC coupling</td>
+<td>The 1 MΩ input loads the <strong>probe output</strong>, not the GPU feed. DC coupling preserves the incoming voltage's DC component; it cannot recover what the probe rejected.</td>
+</tr>
+<tr>
+<td>Record length</td>
+<td>Duration / sample interval</td>
+<td>A 2 ms recording contains 5 million samples (10 MB as int16); 420 ms uses 2.1 GB.</td>
+</tr>
+</tbody>
+</table></div>
+<details>
+<summary>Is there a shunt resistor in this measurement?</summary>
+<blockquote>
+<p>A shunt measures current using the voltage drop across a resistor inserted
+in the power path: <code>V = I R</code>. Our Rogowski probe uses magnetic induction;
+50 mV/A describes its conversion gain. It does not imply a physical 50 mΩ
+resistor in the GPU feed. Similarly, the scope's 1 MΩ input loads the probe's
+output, not the GPU supply.</p>
+</blockquote>
+</details>
+<h3 id="exercise-611-capture-and-explain-the-signal">Exercise 6.1.1: Capture and Explain the Signal</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Implement <code>current_amps</code> using the acquisition metadata, then record and plot
+the first 10 µs of an idle recording in amperes.</p>
+<p>Keep working in the same <code>section1_execute.py</code>, adding each block below to the
+end of the file, after the setup code you pasted earlier:</p>
+<ol>
+<li>Paste the next block, which holds <code>current_amps</code>, its test and
+   <code>read_capture</code>, and fill in <code>current_amps</code>.</li>
+<li>Paste the idle-recording block that follows it.</li>
+<li>From the <code>6.1-side-channel-monitoring</code> directory, submit the file with the
+   <code>sbatch</code> command from <a href="#submit-a-slurm-job">Submit a Slurm job</a>. Don't run
+   it with <code>python3</code> or from VS Code: the job is what gives you the GPU and the
+   scope.</li>
+<li>When <code>sacct</code> shows <code>COMPLETED</code>, read <code>slurm-&lt;jobid&gt;.out</code>. It should report
+   that the test passed and print the path of <code>idle.png</code>. If the test fails,
+   the job stops before recording and the log shows the failure.</li>
+</ol>
+<pre><code class="language-python">
+
+def current_amps(counts, meta):
+    &quot;&quot;&quot;Convert signed ADC counts using the acquisition's voltage range and probe gain.&quot;&quot;&quot;
+    # TODO: Cast counts to float64 array and convert it to volts, then volts to amperes using meta.
+    # Hint: look at meta[&quot;range_v&quot;] and meta[&quot;adc_max&quot;]
+    return np.zeros_like(counts, dtype=float)
+from section1_test import test_current_amps
+
+
+test_current_amps(current_amps)
+
+
+def read_capture(run):
+    &quot;&quot;&quot;Open the raw array without loading a multi-GB capture into RAM.&quot;&quot;&quot;
+    meta = json.loads((run / &quot;scope.json&quot;).read_text())
+    assert meta[&quot;status&quot;] == &quot;completed&quot;, &quot;Capture did not complete&quot;
+    assert meta[&quot;overflow_mask&quot;] == 0, &quot;Clipped input: do not interpret this capture&quot;
+    raw = np.load(run / meta[&quot;raw_file&quot;], mmap_mode=&quot;r&quot;)
+    assert len(raw) == meta[&quot;samples&quot;], &quot;Missing samples&quot;
+    return raw, meta
+</code></pre>
+<p>Here's how you can use the Scope. Entering <code>with scope:</code> starts a fixed-duration
+recording; leaving it waits for completion and downloads the samples. Here the
+body does no work, so you will see the machine's background activity during
+the requested 2 ms. Add this block to the end of <code>section1_execute.py</code> and
+submit the file as described above.</p>
+<pre><code class="language-python">
+idle = OUTPUT / &quot;idle-01&quot;
+scope = Scope(idle, duration_s=0.002, interval_ns=0.4)
+with scope:
+    # You can do some GPU operations here
+    pass
+raw, meta = read_capture(idle)
+n = min(len(raw), round(10e-6 / meta[&quot;interval_s&quot;]))
+plt.plot(np.arange(n) * meta[&quot;interval_s&quot;] * 1e6, current_amps(raw[:n], meta))
+plt.xlabel(&quot;Time (µs)&quot;)
+plt.ylabel(&quot;AC current (A)&quot;)
+plt.tight_layout()
+plt.savefig(idle / &quot;idle.png&quot;)
+plt.close()
+print(&quot;Idle plot:&quot;, idle / &quot;idle.png&quot;)
+</code></pre>
+<p>After the job completes, copy the plot to your laptop and open it, using the
+output directory from your job log:</p>
+<pre><code class="language-bash"># Run this on your laptop, not on the server.
+scp aisb-gpu:side-channel-abc123/idle-01/idle.png .
+</code></pre>
+<p>As an extension, try updating the code to see what the graphs for initializing tensors on the GPU,
+multiplying matrices, adding matrices, etc look.</p>
+<details>
+<summary>Summary</summary>
+<blockquote>
+<p>Supply and return currents approximately cancel inside a single probe loop.
+The ADC converts the probe's voltage to counts; your code reverses that scale
+and divides by sensitivity. Steady current is absent from this AC measurement,
+so near-zero output does not imply an unpowered GPU. Faster sampling cannot
+reconstruct an event lost earlier in the measurement path. Negative values can
+represent ripple below the local mean, not negative total power. Moving nearer
+the load can expose faster events; moving upstream can mix more loads and more
+filtering.</p>
+</blockquote>
+</details>
+<h2 id="measuring-training">Measuring Training</h2>
+<p>We now have a way to measure current. To learn what the changes mean, we need
+a workload whose operations we can identify. A training step gives us several:
+the forward pass evaluates the model, the backward pass computes gradients,
+and the optimizer updates parameters. We will later look for their boundaries
+in the recording.</p>
+<p>The supplied loader prepares a small Qwen model and an optimizer. We'll use
+random input ids as their meaning does not matter for this experiment;
+their shape determines how much work the model does. Use PyTorch's
+<a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html#optimization-loop">train_loop example</a>
+if you need the training pattern.</p>
+<details>
+<summary>Interface reference: tokens and causal-language-model loss</summary>
+<blockquote>
+<p><code>tokens</code> is a <code>torch.long</code> tensor of shape <code>[batch_size, sequence_length]</code> on the
+same device as the model. The supplied model accepts
+<code>model(input_ids=tokens, labels=tokens, use_cache=False)</code> and returns <code>.loss</code>.
+It shifts the prediction targets internally. Calling <code>backward()</code> accumulates
+parameter gradients; the optimizer changes parameters. BF16 model parameters
+and integer token IDs serve different purposes. No tokenizer is needed for
+random token IDs. For more details, see the <a href="https://huggingface.co/docs/transformers/model_doc/qwen3#transformers.Qwen3ForCausalLM.forward">Qwen3 forward interface</a>.</p>
+</blockquote>
+</details>
+<h3 id="exercise-612-one-training-step">Exercise 6.1.2: One Training Step</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 4/5</p>
+</blockquote>
+<p>Implement <code>train_step</code>:
+It should perform one parameter update and return the detached scalar loss.
+The test runs two successive updates so it can catch gradients left over from
+the previous call. Once it passes, use the loop below to run three steps on the GPU.</p>
+<p>Add both blocks below to the end of <code>section1_execute.py</code>. Delete the
+idle-recording block from Exercise 6.1.1 (the block that starts with
+<code>idle = OUTPUT / "idle-01"</code>), but keep <code>current_amps</code> and
+<code>read_capture</code>: later exercises use them. Then submit the file with the same
+<code>sbatch</code> command and check <code>slurm-&lt;jobid&gt;.out</code> for the test result and three
+loss values.</p>
+<pre><code class="language-python">
+
+def load_model():
+    &quot;&quot;&quot;Supplied host-specific loader; use a cached model and a fixed attention backend.&quot;&quot;&quot;
+    from transformers import AutoModelForCausalLM
+
+    torch.manual_seed(4158)
+    torch.set_num_threads(2)
+    model = AutoModelForCausalLM.from_pretrained(
+        &quot;/home/tenant/experiments/pico-access/model/Qwen3-0.6B&quot;,
+        local_files_only=True,
+        torch_dtype=torch.bfloat16,
+        attn_implementation=&quot;sdpa&quot;,
+    ).to(&quot;cuda&quot;)
+    model.train()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, fused=True)
+    return model, optimizer
+
+
+def train_step(model, optimizer, tokens):
+    &quot;&quot;&quot;Update model parameters once, without accumulating an earlier step's gradients.&quot;&quot;&quot;
+    # TODO: zero the gradients, compute loss, backpropagate, and update parameters.
+    pass
+from section1_test import test_train_step
+
+
+test_train_step(train_step)
+</code></pre>
+<p>Use a batch of eight sequences, each containing 512 token IDs:</p>
+<pre><code class="language-python">
+model, optimizer = load_model()
+for _ in range(3):
+    tokens = torch.randint(model.config.vocab_size, (8, 512), device=&quot;cuda&quot;)
+    loss = train_step(model, optimizer, tokens)
+    print(loss.item())
+torch.cuda.synchronize()
+</code></pre>
+<p>These iterations warm up CUDA and allocate optimizer state. We will record
+the next step, after those one-time costs. Each iteration draws fresh random
+tokens, so the loss does not need to decrease for the step to be working.</p>
+<p><code>torch.cuda.synchronize()</code> makes our script wait for all computations on the GPU to complete.</p>
+<h2 id="capture-the-workload">Capture the Workload</h2>
+<p>The idle capture showed background activity. Now we want one continuous
+recording that includes idle time, a training step, and a return to idle.
+This lets us compare activity within one waveform without having to align
+separate captures.</p>
+<p>There is a timing detail to handle first: PyTorch normally queues CUDA work
+and returns control to Python before the GPU has finished. Reaching the end
+of <code>train_step</code> therefore does not establish that it is idle.
+<a href="https://docs.pytorch.org/docs/stable/generated/torch.cuda.synchronize.html"><code>torch.cuda.synchronize()</code></a>
+waits for queued work to finish. Synchronizing before acquisition clears earlier
+work from the baseline; synchronizing after the step keeps its completion
+inside the scope context.</p>
+<h3 id="exercise-613-one-continuous-training-waveform">Exercise 6.1.3: One Continuous Training Waveform</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Implement <code>capture_step</code> using <code>with scope:</code>. Include a 20 ms idle lead-in,
+CPU batch preparation, transfer to the GPU, and one complete training step.
+Use <code>Scope(run, duration_s=0.42, interval_ns=0.4)</code> and place synchronization
+where the capture needs it.</p>
+<p>The job below also saves an overview plot. Plotting needs neither the GPU nor
+the scope, so analysis code that makes no new recording can run in your SSH
+session without a job, with <code>/home/tenant/envs/power-inference/bin/python
+your_script.py</code>. Keep anything that creates a <code>Scope</code> in the Slurm job.</p>
+<p>Add the blocks below to the end of <code>section1_execute.py</code>, keeping the model
+loading and warm-up loop from Exercise 6.1.2, and submit the file again.
+After you have the graphs, see what information on the training process you
+can get from just looking at the power draw of the device.</p>
+<pre><code class="language-python">
+
+def capture_step(run, model, optimizer, batch_size=8, sequence_length=512):
+    &quot;&quot;&quot;Record a complete warmed-up step and its CPU batch preparation in one block.&quot;&quot;&quot;
+    # TODO: Put acquisition boundaries around batch preparation and completed GPU work.
+    return torch.tensor(0.0)
+</code></pre>
+<h3 id="seeing-the-whole-step">Seeing the whole step</h3>
+<p>At 0.4 ns per sample, this recording contains just over a billion samples.
+Plotting all of them across a screen would obscure the structure we want to
+inspect. The helper below summarizes local signal amplitude using
+<strong>root mean square (RMS)</strong>: <code>sqrt(mean(current**2))</code> over a short window.</p>
+<p>For example, readings of +4 A and −4 A have a signed mean of zero but an RMS
+of 4 A. Squaring before averaging keeps alternating ripple from cancelling.
+Here we use a 0.1 ms window, evaluated every 1 µs. All raw samples contribute,
+and the original file remains available for a closer look. RMS describes the
+amplitude of this probe's AC signal; it does not give total DC current or watts.</p>
+<pre><code class="language-python">
+
+def plot_overview(run):
+    &quot;&quot;&quot;Supplied bounded-memory reduction: every sample contributes to the RMS curve.&quot;&quot;&quot;
+    from merge import centered_rms, reduce_samples
+
+    raw, meta = read_capture(run)
+    stride = round(1e-6 / meta[&quot;interval_s&quot;])
+    gain = float(current_amps(np.array([1]), meta)[0])
+    energy, _, _ = reduce_samples(raw, stride, gain)
+    rms = centered_rms(energy)  # 100 x 1 µs energy bins: a 0.1 ms RMS window.
+    fig, ax = plt.subplots()
+    ax.plot(np.arange(len(rms)) / 1000, rms)
+    ax.set(xlabel=&quot;Time since sample zero (ms)&quot;, ylabel=&quot;AC current RMS, 0.1 ms (A)&quot;)
+    fig.tight_layout()
+    fig.savefig(run / &quot;overview.png&quot;)
+    return fig, ax
+
+
+run = OUTPUT / &quot;training-01&quot;
+loss = capture_step(run, model, optimizer)
+print(&quot;Loss:&quot;, loss.item())
+fig, ax = plot_overview(run)
+plt.close(fig)
+print(&quot;Training plot:&quot;, run / &quot;overview.png&quot;)
+</code></pre>
+<p>Copy <code>overview.png</code> from the completed job's <code>training-01</code> directory to your
+laptop with <code>scp</code>, as before, and open it. Look for the transition from the
+idle lead-in to sustained activity. Can you
+see repeated groups within it? Do those groups have distinct boundaries, or
+could several different divisions explain the same waveform? Save your
+annotated plot before using execution labels to resolve the ambiguity.</p>
+<p>The <a href="https://waveforms.aisb.dev/">web viewer</a> is a
+useful comparison with prepared recordings. Use Matplotlib for your new raw
+files; that viewer expects a separate prepared bundle, not a <code>scope.npy</code> upload.</p>
+<h2 id="correlating-cuda-execution">Correlating CUDA Execution</h2>
+<p>We have candidate regions in the waveform, but their shape alone does not
+tell us which operation produced them. PyTorch's profiler records the
+operations launched by the CPU and the kernels executed on the GPU. We can also
+add our own labels to forward, backward, and optimizer work.</p>
+<p><a href="https://docs.pytorch.org/docs/2.14/generated/torch.autograd.profiler.record_function.html">record_function</a>
+annotates a region of <strong>CPU code</strong>. As we saw when placing
+the capture boundaries, that region can end before its CUDA work does.
+The profiler also records CPU-to-GPU correlations, which let us follow an
+operation to its kernels. The supplied <code>annotate_layers</code> wrapper adds a name
+around each decoder layer's forward method; we will use those
+correlations in the next section to construct the corresponding GPU spans.</p>
+<p>For this diagnostic recording, we will also synchronize at the end of each
+major GPU phase. That makes the phases easier to separate, but adds waiting
+that can change the execution timing. Experiment with what the traces look like
+with and without the synchronization points.</p>
+<h3 id="exercise-614-explain-the-waveform-with-a-profiler">Exercise 6.1.4: Explain the Waveform with a Profiler</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Implement <code>profile_step</code> by adapting your capture function. Use the
+<a href="https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html">profiler recipe</a>
+to record CPU and CUDA activities and input shapes. Finally, export the <code>trace.json</code> file.</p>
+<p>Expand <code>train_step</code> into named regions using <code>record_function</code>. The next section
+expects these names:</p>
+<p><code>Step data_loading</code>, <code>Step host_to_device</code>, <code>Step zero_grad</code>, <code>Step forward</code>,
+<code>Step backward</code>, <code>Step optimizer</code>.</p>
+<p>Place a synchronization at the end of transfer, forward, backward, and optimizer,
+inside their respective annotations. Add the supplied layer wrapper once to
+your model before making the capture.</p>
+<p>In <code>section1_execute.py</code>, delete the Exercise 6.1.3 run block (the block that
+starts with <code>run = OUTPUT / "training-01"</code>). Keep everything else: the imports,
+function definitions, and model setup/warm-up, because each job runs the file
+from a fresh process. Add the blocks below to the end of the file and submit it
+with the same <code>sbatch</code> command.</p>
+<pre><code class="language-python">
+
+def annotate_layers(model):
+    &quot;&quot;&quot;Supplied Qwen decoder annotations; call once per freshly loaded model.&quot;&quot;&quot;
+
+    def wrap(forward, index):
+        @functools.wraps(forward)
+        def annotated(*args, **kwargs):
+            with record_function(f&quot;Layer {index:02d} forward&quot;):
+                return forward(*args, **kwargs)
+
+        return annotated
+
+    for index, layer in enumerate(model.model.layers):
+        layer.forward = wrap(layer.forward, index)
+
+
+def profile_step(run, model, optimizer, batch_size=8, sequence_length=512):
+    &quot;&quot;&quot;Save synchronized phase annotations and raw current for the same training step.&quot;&quot;&quot;
+    # TODO: Capture and profile one complete training step using the sequence below.
+    # The model and optimizer are already loaded and warmed up by the calling code.
+    # Copy the training phases out here instead of calling train_step, so that
+    # each phase can have its own record_function annotation. This is a fairly API-heavy
+    # function, so feel free to peek at the solution if you've spent over 5 minutes on this.
+    #
+    # 1. Initialize the scope for this run.
+    # 2. Start the PyTorch profiler.
+    # 3. Start the waveform recording inside the profiler context.
+    # 4. Prepare a batch and put its token IDs on the GPU.
+    # 5. Clear gradients from the previous training step.
+    # 6. Run the forward pass and compute the loss.
+    # 7. Run the backward pass.
+    # 8. Update the model parameters.
+    # 9. Finish both recordings and export the execution trace.
+    # 10. Return output.loss.detach() as a scalar tensor.
+    return torch.tensor(0.0)
+
+
+annotate_layers(model)  # do this just once in your script
+run = OUTPUT / &quot;profiled-01&quot;
+loss = profile_step(run, model, optimizer)
+print(&quot;Loss:&quot;, loss.item(), &quot;Trace:&quot;, run / &quot;torch.json&quot;)
+</code></pre>
+<p>Copy the json from the SSH host to your laptop, using the output directory
+from your job log:</p>
+<pre><code class="language-bash"># Run this on your laptop, not on the server.
+scp aisb-gpu:side-channel-abc123/profiled-01/torch.json .
+</code></pre>
+<p>Open it with “Open trace
+file” at <a href="https://ui.perfetto.dev">ui.perfetto.dev</a>. This shows an execution
+timeline showing you when operations ran.
+Find a forward-layer annotation and follow it to the GPU kernels it launched.
+Then locate backward and optimizer work. Record their durations and explain
+one visible gap using the CPU and GPU tracks.</p>
+<h2 id="combine-the-measurements">Combine the Measurements</h2>
+<p>Use <code>merge.py</code> to combine the scope recording and profiler trace in Perfetto.</p>
+<p>For comparison, the instructors' <a href="6.1-side-channel-monitoring-readme.html#pre-captured-data">pre-captured traces</a>
+include RMS current. For their raw samples and min/max envelopes, <a href="../6.1-side-channel-monitoring/viewer/README.md#import-a-raw-recording">import a raw recording</a>.</p>
+<p>RMS smooths brief peaks. The <strong>min/max envelope</strong> preserves the lowest and
+highest current in each interval.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>View</th>
+<th>What each point means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RMS</td>
+<td>Centered 0.01 and 0.1 ms RMS windows, each emitted every 1 µs.</td>
+</tr>
+<tr>
+<td>Minimum/maximum envelope</td>
+<td>Smallest/largest raw sample in each nonoverlapping 0.1 ms bin, timestamped at its center.</td>
+</tr>
+<tr>
+<td>Raw <code>scope.npy</code></td>
+<td>Every ADC sample at 0.4 ns. Inspect a short slice in Matplotlib. This track is too big for Perfetto to render.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="exercise-615-count-layers-from-current-activity">Exercise 6.1.5: Count Layers from Current Activity</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p><code>merge.py</code> is in the same directory as your script. It only reads files, so
+you run it in your SSH session rather than as a Slurm job:</p>
+<ol>
+<li>Open <code>merge.py</code> in your editor and set the two settings near the top. <code>RUN</code>
+   is the <code>profiled-01</code> directory inside the output directory from your 6.1.4
+   job log:</li>
+</ol>
+<p><code>python
+   RUN = Path("/home/participant-1/side-channel-abc123/profiled-01")
+   INCLUDE_ENVELOPE = True</code></p>
+<ol start="2">
+<li>Run it on the server:</li>
+</ol>
+<p><code>bash
+   cd ~/aisb/6.1-side-channel-monitoring
+   /home/tenant/envs/power-inference/bin/python merge.py</code></p>
+<ol start="3">
+<li>Copy the result to your laptop and open it with “Open trace file” at
+   <a href="https://ui.perfetto.dev">ui.perfetto.dev</a>:</li>
+</ol>
+<p><code>bash
+   # Run this on your laptop, not on the server.
+   scp aisb-gpu:side-channel-abc123/profiled-01/perfetto.json.gz .</code></p>
+<p>The merger checks for clipping, incompatible acquisition settings, and
+CUDA work outside the capture; investigate any failed check before continuing.</p>
+<details>
+<summary>How many layers in your model?</summary>
+<blockquote>
+<p>If everything was correct, you should see a graph that looks something like this:
+<img alt="trace" src="../6.1-side-channel-monitoring/resources/captured_trace.png" /></p>
+<p>and your perfetto view should look like this:
+<img alt="perfetto" src="../6.1-side-channel-monitoring/resources/perfetto.png" /></p>
+<p>Here, you can see the power draw on the GPU vary when different parts of a model's
+layers are being processed. Count the layers, and check the baseline to see if you were able
+to figure out how many layers the model has!</p>
+</blockquote>
+</details>
+<h2 id="change-the-workload">Change the Workload</h2>
+<p>The model's layers stay the same when we change batch size, but the work
+inside each layer changes. A larger batch might take longer per step while
+processing more tokens per second. We can measure both effects and see
+whether the waveform makes the batch size distinguishable.</p>
+<h3 id="optional-exercise-616-various-variations">Optional Exercise 6.1.6: Various Variations</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 4/5
+<strong>Importance</strong>: 1/5</p>
+</blockquote>
+<p>Here are variations you can test to try to extract even more data from the side channel:
+- varying the batch sizes
+- varying the input data (all 0s vs all 1s, etc)
+- varying the attention algorithms (SDPA vs flashattention vs GQA and so on)</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>The measurement location and power-delivery circuit determine which activity
+  reaches the probe.</li>
+<li>Power usage waveform structure can reveal workload information. You can infer number of layers,
+  batch size, algorithms, etc from this.</li>
+</ul>
+<p>Further reading:
+- https://arxiv.org/pdf/2609.00309
+- https://zihaozhan.github.io/files/2022highspeed.pdf
+- https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&amp;arnumber=9519447
+- https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&amp;arnumber=9833773
+- https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&amp;arnumber=9152769
+- https://www.cse.wustl.edu/~roger/566S.s21/09065580.pdf</p>
+</main>
+</body>
+</html>

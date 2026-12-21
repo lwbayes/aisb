@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5.4 — Keyed Watermarks for Diffusion Images (Optional)</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 5 · 2.5 hours</p><h1 id="54-—-keyed-watermarks-for-diffusion-images-optional">5.4 — Keyed Watermarks for Diffusion Images (Optional)</h1>
+<p>This is optional additional content for Day 5. Complete Sections 5.1–5.3 first.</p>
+<h2 id="what-to-expect">What to expect</h2>
+<p>Participants build a Tree-Ring-style watermark from scratch: a secret key becomes a
+ring pattern in the Fourier transform of a diffusion model's initial noise, images
+are generated normally from that noise, and a detector recovers the noise by running
+DDIM backwards and checks for the pattern. They calibrate the detector to a target
+false-positive rate, measure detection under perturbations, and show what the key
+does and does not protect. The Fourier transform is introduced by example inside the
+section; no prior signal-processing background is assumed.</p>
+<p><strong>Suggested time:</strong> 2.5 hours</p>
+<p><strong>Exercises:</strong> <a href="5.4-watermarking.html">Open the participant instructions</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Prerequisites coming in</th>
+<th>Main learnings going out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Engineering</td>
+<td>Index a PyTorch tensor with a boolean mask and assign into the selected entries; run a Hugging Face diffusers text-to-image pipeline</td>
+<td>Convert arrays to and from a centred 2D spectrum; drive a diffusers pipeline from a chosen initial latent; read a DDIM update and its reverse, and use the given inversion loop to recover initial noise from an image; encode images with the VAE</td>
+</tr>
+<tr>
+<td>ML</td>
+<td>Describe diffusion sampling as iterated denoising from Gaussian noise, and state that latent diffusion runs in a VAE's latent space rather than on pixels</td>
+<td>Explain why DDIM is invertible and PNDM is not; explain what classifier-free guidance changes between generation and inversion; state where inversion error comes from</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Given a detector's score distribution on negatives, choose a threshold for a target false-positive rate</td>
+<td>Design a keyed, reference-free watermark detector; calibrate its threshold (equal-error or fixed false-positive rate) and evaluate it as detection rate per perturbation; recover a reused key by averaging watermarked images and forge it onto new ones, and explain why key reuse defeats the scheme</td>
+</tr>
+<tr>
+<td>Theory</td>
+<td>Compute a quantile of a normal distribution from its mean and standard deviation</td>
+<td>Explain why a real, centrally symmetric spectrum inverts to a real array; explain why rings are rotation invariant and low frequencies survive lossy transforms; explain why a wrong key must score like a clean image</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="background">Background</h3>
+<ul>
+<li>Read the abstract and Figure 1 of <a href="https://arxiv.org/abs/2305.20030"><em>Tree-Ring Watermarks: Fingerprints for Diffusion Images that are Invisible and Robust</em></a>; the rest of the paper is optional longer reading.</li>
+<li>Skim the first half of <a href="https://www.jezzamon.com/fourier/">An Interactive Introduction to Fourier Transforms</a> for the idea that a signal is a sum of waves; the section builds the 2D picture itself.</li>
+<li>Review the "What Are Diffusion Models?" overview in Hugging Face's <a href="https://huggingface.co/learn/diffusion-course/en/unit1/1">introduction to diffusion models</a> if you need a refresher on sampling as iterated denoising.</li>
+<li>References used in the exercises: diffusers <a href="https://huggingface.co/docs/diffusers/api/schedulers/ddim"><code>DDIMScheduler</code></a> and <a href="https://huggingface.co/docs/diffusers/api/schedulers/ddim_inverse"><code>DDIMInverseScheduler</code></a>, and the <a href="https://huggingface.co/docs/diffusers/api/pipelines/stable_diffusion/text2img"><code>StableDiffusionPipeline</code></a> <code>latents</code> argument.</li>
+<li>Optional: <a href="https://wavesbench.github.io/">WAVES</a> for how watermark robustness is benchmarked, and <a href="https://arxiv.org/abs/2412.03283">Black-Box Forgery Attacks on Semantic Watermarks</a> for the attack side.</li>
+</ul>
+</main>
+</body>
+</html>

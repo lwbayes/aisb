@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7.3 — GPU RowHammer</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 7 · 90 minutes for the core route; stretch exercises are optional</p><h1 id="73-—-gpu-rowhammer">7.3 — GPU RowHammer</h1>
+<h2 id="what-to-expect">What to expect</h2>
+<p>Participants drive a hypothetical composite simulator from a GPU-memory
+RowHammer bit flip through page-table aperture corruption and an in-page DMA
+overflow to privilege escalation.</p>
+<p><strong>Suggested time:</strong> 90 minutes for the core route; stretch exercises are optional</p>
+<p><strong>Exercises:</strong> <a href="7.3-gpu-rowhammer.html">Open the participant instructions</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Prerequisites coming in</th>
+<th>Main learnings going out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Engineering</td>
+<td>Python byte manipulation and virtual-memory concepts</td>
+<td>Inspect PTE bytes, drive the simulator, and craft a bounded overflow payload</td>
+</tr>
+<tr>
+<td>ML</td>
+<td>GPU local versus host memory</td>
+<td>Explain how GPU address translation selects a memory aperture</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>RowHammer, page tables, DMA, IOMMU, and memory corruption</td>
+<td>Trace the chain and choose mitigations that break individual stages</td>
+</tr>
+<tr>
+<td>Theory</td>
+<td>Threat-model assumptions and exploit preconditions</td>
+<td>Separate demonstrated simulator behavior from claims about practical hardware exploitation</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="background">Background</h3>
+<ul>
+<li>Read the <a href="https://gpuhammer.com/">GPUHammer overview</a>.</li>
+<li>Review Linux <a href="https://docs.kernel.org/mm/page_tables.html">page tables</a> and <a href="https://docs.kernel.org/arch/x86/iommu.html">x86 IOMMU support</a>.</li>
+<li>The simulator is conceptual and should not require or imply access to vulnerable production hardware.</li>
+</ul>
+</main>
+</body>
+</html>

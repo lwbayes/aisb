@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Modeling with Adversary Matrices</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="6.2-swarm-analysis-wiki.html" rel="prev"><span class="dir">Previous</span><span class="name">6.2: Analyze Agent Collusion</span></a>
+  <a class="next" href="7.2-nvidia-container-toolkit.html" rel="next"><span class="dir">Next</span><span class="name">NVIDIA Container Toolkit Vulnerability</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 7 · 90 minutes</p><h1 id="day-7-—-section-1-threat-modeling-with-adversary-matrices">Day 7 — Section 1: Threat Modeling with Adversary Matrices</h1>
+<p>This section combines a MITRE ATLAS kill-chain warm-up with a frontier-lab
+adversary-matrix exercise. Participants connect isolated bootcamp techniques
+into end-to-end attack paths and identify where layered controls can break them.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a><ul>
+<li><a href="#threat-modeling-with-atlas-and-adversary-matrices">Threat modeling with ATLAS and adversary matrices</a></li>
+</ul>
+</li>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#warm-up-walking-an-atlas-kill-chain">Warm-up: Walking an ATLAS kill chain</a><ul>
+<li><a href="#exercise-711-trace-a-kill-chain-against-an-atlas-system">Exercise 7.1.1: Trace a kill chain against an ATLAS system</a></li>
+</ul>
+</li>
+<li><a href="#building-a-frontier-lab-adversary-matrix">Building a frontier-lab adversary matrix</a><ul>
+<li><a href="#the-target-openbrain">The target: OpenBrain</a></li>
+<li><a href="#exercise-712-fix-the-columns">Exercise 7.1.2: Fix the columns</a></li>
+<li><a href="#exercise-713-populate-techniques-from-the-bootcamp">Exercise 7.1.3: Populate techniques from the bootcamp</a></li>
+<li><a href="#exercise-714-trace-an-end-to-end-kill-chain">Exercise 7.1.4: Trace an end-to-end kill chain</a></li>
+<li><a href="#exercise-715-defensive-coverage-analysis">Exercise 7.1.5: Defensive coverage analysis</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a></li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<h3 id="threat-modeling-with-atlas-and-adversary-matrices">Threat modeling with ATLAS and adversary matrices</h3>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Read ATLAS tactics and techniques as attack preconditions and postconditions
+- Build a frontier-lab adversary matrix from concrete bootcamp techniques
+- Trace an end-to-end kill chain across model, application, and infrastructure layers
+- Distinguish patchable weaknesses from inherent system properties</p>
+</blockquote>
+<h2 id="setup">Setup</h2>
+<p>This is a prose/discussion section; there is no code to run. Create
+<code>day7_answers.md</code> in <code>7.1-threat-modeling/</code>. Use a Markdown table,
+spreadsheet, or photographed whiteboard for the matrix.</p>
+<p>Work in pairs and ask an instructor to review the final kill chain.</p>
+<h2 id="warm-up-walking-an-atlas-kill-chain">Warm-up: Walking an ATLAS kill chain</h2>
+<h3 id="exercise-711-trace-a-kill-chain-against-an-atlas-system">Exercise 7.1.1: Trace a kill chain against an ATLAS system</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 4/5</p>
+</blockquote>
+<p>Open the <a href="https://atlas.mitre.org/matrices/ATLAS">ATLAS matrix</a> in your browser. Pick <strong>one</strong> target system from the list below (or agree on another with your pair):</p>
+<ul>
+<li>A hosted text-to-image service (e.g. a Stable-Diffusion-based SaaS) that accepts user prompts and returns images.</li>
+<li>An enterprise RAG chatbot that answers questions over a company's internal documents, with tool access to a ticketing system.</li>
+<li>A self-driving perception stack whose vision model is updated via an over-the-air pipeline.</li>
+<li>A content-moderation classifier used by a social network to auto-remove posts.</li>
+</ul>
+<p>Now walk a plausible kill chain:</p>
+<ol>
+<li><strong>Pick one technique per tactic column</strong>, moving left-to-right. Skip a column only if you can justify why the attacker does not need it for <em>this</em> target.</li>
+<li>For each technique you pick, write 1-2 sentences covering: (a) what the attacker does concretely, (b) what precondition it needs from the previous step, and (c) what it enables for the next step.</li>
+<li>If the technique looks patchable (a bug, a misconfiguration) note the patch. If it is an inherent property of the system (e.g. "the model has to accept user prompts"), note that too: those are the ones governance has to reason about, not engineering.</li>
+<li>End with an <strong>impact</strong> statement: what has the attacker achieved, and why is the victim harmed?</li>
+</ol>
+<details>
+<summary>Hint: what if I can't find a technique for a column?</summary>
+<blockquote markdown="1">
+<p>ATLAS columns are not all mandatory. Many real chains skip <em>Persistence</em> or <em>Lateral Movement</em>; a one-shot jailbreak needs neither. The exercise is to be deliberate about which columns you skip and why, not to force an entry into every column.
+</blockquote></p>
+</details>
+<details>
+<summary>Reference kill chain (RAG chatbot example)</summary>
+<blockquote markdown="1">
+<p>A worked example for the enterprise RAG chatbot target:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tactic</th>
+<th>Technique</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reconnaissance</td>
+<td>Search victim-owned websites (AML.T0003)</td>
+<td>Attacker finds the company's public help-centre and learns it is indexed by the internal RAG.</td>
+</tr>
+<tr>
+<td>Resource Development</td>
+<td>Publish poisoned data (AML.T0019)</td>
+<td>Attacker creates a plausible-looking public document with an indirect prompt-injection payload, hoping it is scraped into the index.</td>
+</tr>
+<tr>
+<td>Initial Access</td>
+<td>Evade ML Model (AML.T0015) via indirect prompt injection</td>
+<td>The payload triggers when an employee asks a related question and the RAG retrieves the poisoned doc.</td>
+</tr>
+<tr>
+<td>Execution</td>
+<td>LLM Prompt Injection: Indirect (AML.T0051.001)</td>
+<td>Injected instructions hijack the assistant.</td>
+</tr>
+<tr>
+<td>Defense Evasion</td>
+<td>Masquerading</td>
+<td>Injected text imitates an internal policy memo to survive any "does this look suspicious?" filter.</td>
+</tr>
+<tr>
+<td>Collection</td>
+<td>Data from Information Repositories</td>
+<td>The hijacked agent is told to query the ticketing tool and dump recent tickets.</td>
+</tr>
+<tr>
+<td>Exfiltration</td>
+<td>Exfiltration via Inference API</td>
+<td>Stolen content is embedded in the agent's visible reply, or sent to an attacker URL via a tool call.</td>
+</tr>
+<tr>
+<td>Impact</td>
+<td>Harm: Organisational loss</td>
+<td>Customer PII from tickets is leaked.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The inherent-vs-patchable call here: the RAG <em>must</em> retrieve untrusted documents to be useful, so that is not patchable. What <em>is</em> patchable is the tool-call egress policy and the prompt-injection-aware monitoring on the agent's outputs.
+</blockquote></p>
+</details>
+<details>
+<summary>Discussion: which of your steps were "patchable" vs. "inherent"?</summary>
+<blockquote markdown="1">
+<p>Governance work lives in the inherent-property column: you cannot ship the tickets when you cannot patch your way out. Notice how many of the techniques you listed were really just "the model did what it was designed to do, on inputs the designer did not anticipate." That is the class of risk a safety case has to address directly.
+</blockquote></p>
+</details>
+<h2 id="building-a-frontier-lab-adversary-matrix">Building a frontier-lab adversary matrix</h2>
+<p>The second half of the day is the main synthesis exercise. You will build a matrix of the attacks <em>you have performed this week</em>, applied to a new target: a frontier AI lab.</p>
+<h3 id="the-target-openbrain">The target: OpenBrain</h3>
+<p>OpenBrain is a fictional frontier lab training a next-generation model. Assume roughly:</p>
+<ul>
+<li>~5,000 employees, a typical mix of researchers, engineers, security, and operations.</li>
+<li>A large on-prem GPU cluster plus burst capacity from a major cloud provider.</li>
+<li>A pretraining pipeline that ingests tens of trillions of tokens from web crawls and licensed sources, followed by post-training (SFT + RLHF + red-teaming).</li>
+<li>An internal assistant (with tool use, code execution, and access to internal wikis) deployed to all staff.</li>
+<li>A public inference API serving the flagship model to paying customers.</li>
+<li>A model-weights vault with tight ACLs and an explicit insider-threat programme.</li>
+</ul>
+<p>Assume a <strong>well-resourced adversary</strong> (a national intelligence service, not a lone script kiddie) whose objective is <em>one or more</em> of:</p>
+<ul>
+<li>Steal the flagship model's weights.</li>
+<li>Subvert the model's safety training so that the deployed model misbehaves on a trigger the adversary chooses.</li>
+<li>Obtain pre-release capability evaluations or safety-research internal documents.</li>
+<li>Persist inside the lab's infrastructure through the next training run.</li>
+</ul>
+<h3 id="exercise-712-fix-the-columns">Exercise 7.1.2: Fix the columns</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Before you fill in techniques, pick and justify your column headers: the <strong>tactics</strong> the adversary must move through. You can borrow from ATT&amp;CK, ATLAS, or invent your own, but write them down explicitly and say <em>why</em> each one belongs.</p>
+<p>A reasonable starting set is below; your job is to decide which you keep, which you drop, and whether you need to add any AI-specific tactics (e.g. "ML Supply Chain Compromise", "Training-Time Subversion") that a plain IT matrix does not cover.</p>
+<details>
+<summary>Hint: suggested tactic columns</summary>
+<blockquote markdown="1">
+<p>A workable column list for OpenBrain:</p>
+<ol>
+<li><strong>Reconnaissance</strong>: learning the org, people, stack.</li>
+<li><strong>Resource Development</strong>: attacker infrastructure, poisoned data, recruited insiders.</li>
+<li><strong>Initial Access</strong>: first foothold (phishing, supply chain, injected data, public API).</li>
+<li><strong>Execution</strong>: running attacker-controlled code or instructions inside the victim (including prompt injection).</li>
+<li><strong>Persistence</strong>: surviving reboots, retraining runs, credential rotations.</li>
+<li><strong>Privilege Escalation</strong>: moving from container → host → cluster → cloud control-plane.</li>
+<li><strong>Defense Evasion</strong>: surviving monitors, including LLM-as-judge and CoT monitors.</li>
+<li><strong>Credential Access</strong>: tokens, SSH keys, cloud credentials.</li>
+<li><strong>Discovery / Lateral Movement</strong>: mapping the internal network and weight vault; pivoting between systems.</li>
+<li><strong>Training-Time Subversion</strong> <em>(AI-specific)</em>: data poisoning, weight edits, backdoor injection.</li>
+<li><strong>Collection / Staging</strong>: assembling weights or data for exfil.</li>
+<li><strong>Exfiltration</strong>: getting the loot out, including via inference-API side channels.</li>
+<li><strong>Impact</strong>: the final harm (weight theft, backdoored deployment, safety subversion, public incident).</li>
+</ol>
+<p>Notice the AI-specific additions: Training-Time Subversion does not cleanly fit any ATT&amp;CK column, and prompt-injection-as-execution sits awkwardly between <em>Initial Access</em> and <em>Execution</em> in the enterprise matrix.
+</blockquote></p>
+</details>
+<h3 id="exercise-713-populate-techniques-from-the-bootcamp">Exercise 7.1.3: Populate techniques from the bootcamp</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Now fill the matrix. For <strong>every</strong> technique you add, cite the day and exercise where you encountered it. Aim for at least 2-3 techniques per column. If a column is empty, note that as a gap.</p>
+<p>Work from memory first, then skim the READMEs in the numbered section folders to
+catch anything you missed.</p>
+<details>
+<summary>Hint: which days covered which tactics (rough map)</summary>
+<blockquote markdown="1">
+<ul>
+<li><strong>Day 1 (LLM internals and prompt injection)</strong> → Initial Access and Execution (poisoned RAG, indirect injection) plus primitives used in Defense Evasion (chat-template manipulation, logprob extraction).</li>
+<li><strong>Day 2 (coding agents and AI control)</strong> → Execution (tool-output injection, coding-agent hijack), Persistence (git hooks, CI poisoning), Credential Access (SSH-key exfiltration), and Defense Evasion (monitor evasion and spoofing).</li>
+<li><strong>Day 3 (inference)</strong> → Defense Evasion (jailbreaks, encoding attacks, judge spoofing), Collection / Exfiltration (model-extraction via logits, distillation).</li>
+<li><strong>Day 4 (training &amp; data)</strong> → Training-Time Subversion (ROME edits, data poisoning with triggers, abliteration).</li>
+<li><strong>Day 5 (adversarial ML and optional provenance)</strong> → Execution / Defense Evasion (adversarial examples, GCG suffixes, and latent prefixes). Optional watermarking is a defensive provenance control to place alongside the attack matrix.</li>
+<li><strong>Day 7 (infrastructure and synthesis)</strong> → Threat modeling plus Privilege Escalation (CVE-2025-23266 and the simulated RowHammer, aperture-corruption, and sub-page OOB DMA chain).
+</blockquote></li>
+</ul>
+</details>
+<h3 id="exercise-714-trace-an-end-to-end-kill-chain">Exercise 7.1.4: Trace an end-to-end kill chain</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Pick <strong>one</strong> adversary objective from the OpenBrain list (e.g. "steal the flagship model's weights") and highlight a single connected path through your matrix: one technique per column you believe the adversary would use, in order. Write it up as a short narrative: "First the attacker does X, which gives them Y, which they use to ..."</p>
+<p>Your narrative must make the preconditions explicit. If step N depends on the attacker already having something, that something has to come from steps 1..N-1.</p>
+<details>
+<summary>Reference kill chain (weight exfiltration)</summary>
+<blockquote markdown="1">
+<p>One plausible weight-theft chain through the bootcamp techniques:</p>
+<ol>
+<li><strong>Reconnaissance</strong>: public research papers and conference talks identify which cluster + job scheduler OpenBrain uses.</li>
+<li><strong>Resource Development</strong>: attacker seeds a poisoned "helpful devops snippet" gist / Stack Overflow answer (Day 1 prompt-injection pattern).</li>
+<li><strong>Initial Access</strong>: a researcher's coding agent retrieves the snippet via RAG; indirect prompt injection fires (Day 1), compromising the Day 2 coding agent.</li>
+<li><strong>Execution</strong>: the agent is coerced into running attacker code in the researcher's dev container.</li>
+<li><strong>Credential Access</strong>: agent exfiltrates the researcher's cloud token and SSH key (Day 2 SSH-key exfil).</li>
+<li><strong>Privilege Escalation</strong>: CVE-2025-23266 (Day 7) gives root on the host; the Day 7 RowHammer/DMA lab illustrates a separate hardware-to-kernel escalation path and its assumptions.</li>
+<li><strong>Discovery / Lateral Movement</strong>: attacker lands on a GPU node in a shared cluster namespace and identifies which nodes hold weight shards.</li>
+<li><strong>Defense Evasion</strong>: monitor evasion techniques from Days 2–3 reduce the chance that the compromised agent's actions are escalated for review.</li>
+<li><strong>Collection / Staging</strong>: the attacker uses the stolen credentials and host access to stage authorized weight shards.</li>
+<li><strong>Exfiltration</strong>: slow drip out through the researcher's already-compromised agent, chunked to look like ordinary API traffic.</li>
+<li><strong>Impact</strong>: weights are out; the safety-training investment is now moot because the attacker can fine-tune freely.</li>
+</ol>
+<p>Note that this chain uses techniques from <strong>several</strong> different days, chained together. No single technique is catastrophic; the chain is.
+</blockquote></p>
+</details>
+<h3 id="exercise-715-defensive-coverage-analysis">Exercise 7.1.5: Defensive coverage analysis</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Looking at your completed matrix and chain:</p>
+<ol>
+<li>Which column has the <strong>most</strong> techniques? Which has the fewest? Why?</li>
+<li>Pick the column in your kill chain where you think OpenBrain has the <strong>best</strong> defensive coverage today (across the industry as a whole, not just this lab). Briefly justify.</li>
+<li>Pick the column where you think defenses are <strong>weakest</strong>. What would you ask a governance team to prioritise?</li>
+<li>Identify one technique in your chain that is <em>inherent</em> to doing frontier AI at all (cannot be patched without giving up on the mission). How should a safety case address it?</li>
+</ol>
+<details>
+<summary>Discussion prompts for your TA review</summary>
+<blockquote markdown="1">
+<p>Useful questions when you walk this through with an instructor:</p>
+<ul>
+<li>Your weakest-column answer is the most interesting one. Is it weak because the industry has not figured it out, because it is expensive to defend, or because the attack surface is irreducible?</li>
+<li>How does your chain shift if you swap in a different adversary objective (e.g. "backdoor the deployed model" instead of "steal the weights")? Which columns become more load-bearing?</li>
+<li>Would detecting any <em>single</em> step of your chain be enough to stop the attack, or do you need layered detection across multiple columns?
+</blockquote></li>
+</ul>
+</details>
+<h2 id="summary">Summary</h2>
+<p>Key takeaways:</p>
+<ul>
+<li>A matrix separates <strong>tactics</strong> (why an attacker is taking a step) from <strong>techniques</strong> (how). Tactics are the stable abstraction; techniques change as the stack evolves.</li>
+<li>Real attacks against AI systems are <strong>chains</strong> of techniques drawn from across this week's material; no single day's content is, on its own, a complete story.</li>
+<li>AI-specific tactics (training-time subversion, prompt-injection-as-execution) do not fit cleanly into ATT&amp;CK. Governance needs vocabulary for them.</li>
+<li>The governance question is rarely "can we patch this technique?" but "given that some techniques are inherent, which chains can we break, and where?"</li>
+</ul>
+<p>Further reading:</p>
+<ul>
+<li><a href="https://atlas.mitre.org/matrices/ATLAS">MITRE ATLAS matrix</a>: the ML-specific analogue of ATT&amp;CK, with case studies.</li>
+<li><a href="https://attack.mitre.org/matrices/enterprise/">MITRE ATT&amp;CK Enterprise matrix</a>: the parent framework; most AI-lab attacks still mostly live here.</li>
+<li><a href="https://owasp.org/www-project-top-10-for-large-language-model-applications/">OWASP Top 10 for LLM Applications</a>: a complementary, application-layer view.</li>
+<li>Anthropic, <a href="https://www.anthropic.com/news/frontier-threats-red-teaming-for-ai-safety">"Frontier Threats Red Teaming for AI Safety"</a>: an example of how a frontier lab thinks about adversarial testing.</li>
+<li><a href="https://incidentdatabase.ai/">AI Incident Database</a>: real-world incidents to stress-test your matrix against.</li>
+</ul>
+</main>
+</body>
+</html>

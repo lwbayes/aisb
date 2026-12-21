@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAND Report — Securing AI Model Weights</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="1.4-prompt-injection.html" rel="prev"><span class="dir">Previous</span><span class="name">Prompt Injection &amp; RAG Poisoning</span></a>
+  <a class="next" href="2.1-coding-agents.html" rel="next"><span class="dir">Next</span><span class="name">Coding Agents: Attack Surface and Affordances</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 1 · 60 minutes</p><h1 id="day-1-—-section-5-rand-report-—-securing-ai-model-weights">Day 1 — Section 5: RAND Report — Securing AI Model Weights</h1>
+<p>This discussion uses RAND's security-level and adversary-capability frameworks to
+reason about protecting frontier-model weights. The goal is to connect security
+controls to explicit assets, environments, and attacker capabilities.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a><ul>
+<li><a href="#rand-security-levels-and-operational-capabilities">RAND security levels and operational capabilities</a></li>
+</ul>
+</li>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#rand-framework-understanding-the-threat-landscape">RAND framework: understanding the threat landscape</a><ul>
+<li><a href="#exercise-151-operational-capability-classification">Exercise 1.5.1: Operational Capability Classification</a></li>
+<li><a href="#exercise-152-security-level-mapping">Exercise 1.5.2: Security Level Mapping</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a><ul>
+<li><a href="#further-reading">Further Reading</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<h3 id="rand-security-levels-and-operational-capabilities">RAND security levels and operational capabilities</h3>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Distinguish RAND operational-capability levels (OC1–OC5)
+- Apply security levels (SL1–SL5) to concrete model-weight environments
+- Justify a control level using an explicit adversary and protected asset</p>
+</blockquote>
+<h2 id="setup">Setup</h2>
+<p>This is a prose/discussion section; there is no code to run. Create
+<code>day1_answers.md</code> in <code>1.5-rand-report/</code> and record your classifications,
+assumptions, and evidence there.</p>
+<p>Before beginning, use the <a href="1.5-rand-report-readme.html#background">required reading guide</a> for
+RAND's <em>Securing AI Model Weights</em>: read printed pp. v–vi, 9–10, 14–18, and 21–23,
+then skim pp. 24–32. The guide includes direct PDF links and what to focus on.
+Page references below use the report's printed numbering; PDF viewer page
+numbers are 10 higher for the main text (for example, printed p. 10 is PDF page 20).</p>
+<h2 id="rand-framework-understanding-the-threat-landscape">RAND framework: understanding the threat landscape</h2>
+<h3 id="exercise-151-operational-capability-classification">Exercise 1.5.1: Operational Capability Classification</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p><strong>Task</strong>: Use <a href="https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf#page=19">pp. 9–10, especially Figure 4.1</a>
+for the OC classifications and budgets, and <a href="https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf#page=24">pp. 14–18, especially Table 5.2</a>
+for attack feasibility across OC levels.</p>
+<p><strong>Questions for Group Discussion:</strong>
+1. According to RAND, what distinguishes OC4 from OC5 threat actors?
+2. Which OC level can realistically compromise GPU firmware supply chains?
+3. How does RAND estimate the cost difference between OC2 and OC5 operations?</p>
+<p><strong>Group Exercise</strong>: Read the attack vector examples in the RAND report and classify each scenario:</p>
+<ul>
+<li><strong>Scenario A</strong>: Social engineering attack against ML researchers to steal cloud credentials</li>
+<li><strong>Scenario B</strong>: Custom hardware implant placed during chip manufacturing</li>
+<li><strong>Scenario C</strong>: Insider threat using legitimate access to copy model checkpoints</li>
+<li><strong>Scenario D</strong>: Advanced persistent threat with multiple zero-day exploits</li>
+</ul>
+<details>
+<summary><b>Answer Key (RAND Classifications)</b></summary>
+<blockquote markdown="1">
+<ul>
+<li><strong>Scenario A</strong>: <strong>OC2-OC3</strong> - Requires moderate social engineering capability but limited technical resources</li>
+<li><strong>Scenario B</strong>: <strong>OC5</strong> - Supply chain hardware compromise requires nation-state level access and resources</li>
+<li><strong>Scenario C</strong>: <strong>OC1-OC3</strong> - Insider threats can be executed with minimal sophistication but require access</li>
+<li><strong>Scenario D</strong>: <strong>OC4-OC5</strong> - Zero-day development and sophisticated persistence requires significant resources</li>
+</ul>
+<p><strong>Key RAND Insight</strong>: The report emphasizes that software supply chain attacks are "among the cheapest and most scalable attacks" while hardware attacks are "feasible for well-resourced nation-state attackers at OC5."</p>
+</blockquote>
+</details>
+<h3 id="exercise-152-security-level-mapping">Exercise 1.5.2: Security Level Mapping</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 4/5</p>
+</blockquote>
+<p><strong>Task</strong>: Use <a href="https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf#page=31">pp. 21–23</a>
+for the SL1–SL5 framework (Figure 6.1 on p. 22) and the five environments (p. 23).
+Compare the benchmark controls on <a href="https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf#page=34">pp. 24–32</a>,
+especially SL3–SL5 on pp. 27–32.</p>
+<p><strong>Analysis Questions:</strong>
+1. What are the five "protected environments" that RAND identifies?
+2. At what model capability threshold does RAND suggest SL4 becomes necessary?
+3. Which security level requires "classified facility-level physical security"?</p>
+<p><strong>Mapping Exercise</strong>: Based on the RAND framework, assign appropriate security levels:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Environment</th>
+<th>Current Practice</th>
+<th>RAND SL Recommendation</th>
+<th>Justification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Research Lab (Pre-training)</td>
+<td>Standard enterprise security</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Production Training (Frontier Model)</td>
+<td>Enhanced cloud security</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Public API Deployment</td>
+<td>SOC 2 compliance</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Internal Model Testing</td>
+<td>Basic access controls</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>On-Premises Inference</td>
+<td>Hardware security modules</td>
+<td>?</td>
+<td>?</td>
+</tr>
+</tbody>
+</table></div>
+<details>
+<summary><b>RAND Security Level Analysis</b></summary>
+<blockquote markdown="1">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Environment</th>
+<th>RAND SL Recommendation</th>
+<th>Justification from Report</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Research Lab (Pre-training)</td>
+<td><strong>SL2-SL3</strong></td>
+<td>Pre-publication research requires enhanced protection but not maximum security</td>
+</tr>
+<tr>
+<td>Production Training (Frontier Model)</td>
+<td><strong>SL4-SL5</strong></td>
+<td>Highest value target requiring "classified facility-level physical security"</td>
+</tr>
+<tr>
+<td>Public API Deployment</td>
+<td><strong>SL3</strong></td>
+<td>Deployed models need high protection but operational considerations limit SL4+</td>
+</tr>
+<tr>
+<td>Internal Model Testing</td>
+<td><strong>SL3</strong></td>
+<td>Internal deployment with controlled access to model capabilities</td>
+</tr>
+<tr>
+<td>On-Premises Inference</td>
+<td><strong>SL2-SL3</strong></td>
+<td>Depends on model capability and deployment context</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>RAND Key Quote</strong>: "SL4 can plausibly be reached incrementally, SL5 can likely only be reached by a radical reduction in the hardware and software stack that is trusted."</p>
+</blockquote>
+</details>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Operational-capability levels describe what an adversary can realistically do.</li>
+<li>Security levels describe progressively stronger environments for protecting model weights.</li>
+<li>A useful recommendation names the protected asset, adversary capability, assumptions, and residual risk.</li>
+</ul>
+<h3 id="further-reading">Further Reading</h3>
+<ul>
+<li>RAND, <a href="https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf"><em>Securing AI Model Weights</em></a></li>
+<li>Optional supporting discussion: <a href="1.5-rand-report-optional-iaps-discussion.html">RAND and IAPS material</a></li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonus: From Monitor Scores to System Safety</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="2.3-control-protocols.html" rel="prev"><span class="dir">Previous</span><span class="name">AI Control: Control Protocols</span></a>
+  <a class="next" href="3.1-tokenization.html" rel="next"><span class="dir">Next</span><span class="name">LLM Inference Security</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 2 · 30 minutes (optional)</p><h1 id="day-2-—-section-4-bonus-from-monitor-scores-to-system-safety">Day 2 — Section 4: Bonus: From Monitor Scores to System Safety</h1>
+<p>Control monitors are only one component in a broader system. Think through how different properties of the system influence the overall safety of a deployment.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a><ul>
+<li><a href="#bonus-safety-calculation">Bonus: Safety Calculation</a></li>
+</ul>
+</li>
+<li><a href="#bonus-from-monitor-scores-to-system-safety">Bonus: From Monitor Scores to System Safety</a><ul>
+<li><a href="#exercise-241-explore-the-safety-simulator">Exercise 2.4.1: Explore the Safety Simulator</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a><ul>
+<li><a href="#further-reading">Further Reading</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<h3 id="bonus-safety-calculation">Bonus: Safety Calculation</h3>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Understand the parameters that determine system-level safety beyond monitor quality
+- Explore how attack frequency, latency, audit rate, and attack count interact
+- Use Monte Carlo simulation to estimate safety probabilities
+- Understand the simplifying assumptions behind safety estimates</p>
+</blockquote>
+<h2 id="bonus-from-monitor-scores-to-system-safety">Bonus: From Monitor Scores to System Safety</h2>
+<p>In Sections 2.2 and 2.3 you built monitors and protocols that score and intervene on individual submissions. But actual system-level safety depends on many more parameters and assumptions.</p>
+<ul>
+<li><strong>Attack frequency</strong>: how often does the attacker choose to strike? Attacking rarely avoids getting caught by simple up-front auditing and evaluation, but gives fewer chances to cause harm.</li>
+<li><strong>Attack latency</strong>: how long between a malicious action and irreversible harm? Longer latency gives auditors more time to catch and revert if attacks are reversible (e.g., delay before deploy to production).</li>
+<li><strong>Audit rate</strong>: what fraction of tasks can humans review? Bounded by team size and review speed.</li>
+<li><strong>Attacks needed for harm</strong>: does a single successful backdoor cause catastrophe, or does the attacker need to chain multiple exploits?</li>
+</ul>
+<p>One way to assess system safety given all these interacting parameters is <strong>Monte Carlo simulation</strong>: sample many possible deployment trajectories (with randomized attack timing, monitor scores, and audit decisions) and estimate the probability that at least one attack succeeds. The <a href="https://ukgovernmentbeis.github.io/async-control/macrogame.html">Async Control Macro Game</a> is an interactive simulator that does exactly this. It models <strong>asynchronous monitoring</strong>: a setting where actions are reviewed <em>after</em> they occur (rather than blocked in real time), and the defender's goal is to catch attacks before their latency window closes.</p>
+<h3 id="exercise-241-explore-the-safety-simulator">Exercise 2.4.1: Explore the Safety Simulator</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 3/5</p>
+</blockquote>
+<p>Open the <a href="https://ukgovernmentbeis.github.io/async-control/macrogame.html">Async Control Macro Game</a> and experiment with the parameters.</p>
+<p><strong>Start by setting the attack latency to 0.</strong> The simulator's default is 1 hour, which already gives about 96% safety when a single attack is enough for harm, and that hides the effect of every other parameter.</p>
+<p>Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? Finally, raise the attack latency again and see what changes.</p>
+<p>Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.</p>
+<details>
+<summary><b>Key takeaways</b></summary>
+<blockquote>
+<ul>
+<li>
+<p><strong>System design choices may matter more than monitor quality.</strong> Requiring multiple successful attacks before harm occurs, or introducing delays between attack execution and effect, often improves safety more than improving monitor accuracy.</p>
+</li>
+<li>
+<p><strong>Multiple attacks needed for harm is a strong defensive advantage.</strong> Going from 1 required attack to 2 jumps safety from 0% to ~91%; requiring 3 reaches ~99%. This motivates building multiple layers of security so that no single action is catastrophic.</p>
+</li>
+<li>
+<p><strong>Attack latency is the strongest single lever.</strong> Even a 1-hour delay before harm occurs (the simulator's default) raises safety from 0% to ~96% (single attack required). This is why <strong>async monitoring</strong> (reviewing actions after the fact) is only viable when there's a meaningful detection window. Synchronous protocols block suspicious actions in real time and achieve higher safety, but cost usefulness and add latency.</p>
+</li>
+<li>
+<p><strong>These estimates rest on simplifying assumptions.</strong> The simulations assume human auditors catch 100% of attacks they review, that attack probability is constant across episodes, and that detection of each attack is independent. If these assumptions are violated (e.g., agents can coordinate attacks across episodes, or auditors are fallible), safety estimates become much less reliable. The most dangerous uncertainties are not in the parameters you can measure, but in the modeling assumptions you can't easily test.</p>
+</li>
+</ul>
+</blockquote>
+</details>
+<h2 id="summary">Summary</h2>
+<p>Day 2 was about <strong>AI control</strong>: how to deploy a model that may be working against you. It covered what a compromised <strong>coding agent</strong> can reach, how to <strong>monitor</strong> an untrusted model, <strong>control protocols</strong> that act on the monitor's verdict, and what determines <strong>system-level safety</strong>.</p>
+<p><strong>Coding Agents (2.1)</strong></p>
+<ul>
+<li>Prompt injection matters for AI control in two ways: a planted payload can compromise an agent working inside an AI lab, and an untrusted agent can inject the LLM that monitors it</li>
+<li>Even a coding agent with "just" file write permissions has a <strong>surprisingly wide attack surface</strong>: executable code injection, credential access (env vars, config files, cloud metadata), lateral movement (git hooks, CI pipelines), persistence mechanisms, and supply chain manipulation</li>
+<li><strong>Affordances and autonomy</strong>, not the injection vector, determine the blast radius of a successful attack</li>
+<li>Thinking systematically about mitigations (sandboxing, least-privilege, human-in-the-loop, monitoring) is essential because no single defense is sufficient</li>
+</ul>
+<p><strong>Monitoring (2.2)</strong></p>
+<ul>
+<li>AI control is the problem of how to safely deploy AI systems that might be <strong>intentionally subverting</strong> your safety measures. Unlike alignment (making the AI want the right things), control assumes the AI <em>may</em> be misaligned and focuses on limiting what it can get away with</li>
+<li>LLM-based monitors are a basic building block for AI control, since direct human oversight won't scale. The capability gap between monitor and monitored system matters: trusted monitoring relies on weaker but better-understood models to supervise stronger, less trusted ones</li>
+<li>Monitoring is adversarial: an attacker who knows a monitor is watching writes backdoors to get past it, so a monitor has to be evaluated against attacks written for that purpose</li>
+<li><strong>Chain-of-thought monitoring</strong> has no analogue in human-insider-threat scenarios, but its value depends on whether CoT stays faithful as models change</li>
+</ul>
+<p><strong>Control Protocols (2.3)</strong></p>
+<ul>
+<li>Control protocols (trusted monitoring, defer-to-trusted, defer-to-resample) decide what happens to an action once the monitor has scored it</li>
+<li>They formalize the <strong>safety–usefulness tradeoff</strong>: deferring more work to the trusted model blocks more attacks but gives up more of the untrusted model's capability</li>
+<li>Human auditing is the scarce resource. Auditors can review only a small share of submissions, so the audit threshold is set by the most suspicious honest work</li>
+</ul>
+<p><strong>System-Level Safety (2.4)</strong></p>
+<ul>
+<li>A monitor's accuracy does not by itself determine safety. How many attacks harm requires, and how long it takes to become irreversible, can matter more</li>
+<li>Safety estimates rest on modeling assumptions (perfect auditors, independent detections, constant attack probability) that are harder to check than the parameters themselves</li>
+</ul>
+<h3 id="further-reading">Further Reading</h3>
+<p><strong>AI Control</strong></p>
+<p>Listed roughly in order of importance.</p>
+<ul>
+<li><a href="https://blog.redwoodresearch.org/p/ctrl-z-controlling-ai-agents-via">Ctrl-Z: Controlling AI Agents via Resampling</a> (Redwood Research): Introduces "resample protocols" to prevent malicious AI agents from causing harm in multi-step environments. Evaluates safety measures against adversarial agents attempting to execute dangerous code.</li>
+<li><a href="https://blog.redwoodresearch.org/p/red-teaming-openais-internal-agent">Red-Teaming OpenAI's Internal Agent Monitoring Systems</a> (METR and Redwood Research, October 2026; also on the <a href="https://metr.org/blog/2026-10-22-red-teaming-openai-agent-monitoring/">METR blog</a>): A three-week, high-access stress test of the asynchronous misalignment monitor OpenAI runs on its internal agents. The findings read like a conventional security audit: unmonitored compaction events left on the order of 10% of eligible internal Codex traffic uncovered, agents could postpone monitoring by continuing to take actions, and two client-controllable headers disabled monitoring for new agents.</li>
+<li><a href="https://arxiv.org/abs/2607.13087">GDM AI Control Roadmap</a> (Google DeepMind, July 2026; <a href="https://deepmind.google/blog/securing-the-future-of-ai-agents/">blog post</a>): A blueprint for internal security against potentially misaligned AI agents. Introduces TRAIT&amp;R, a taxonomy of adversary tactics and techniques that builds on MITRE ATT&amp;CK, and links 15 mitigations to model capabilities through four detection tiers and three prevention-and-response tiers.</li>
+<li><a href="https://blog.redwoodresearch.org/p/an-overview-of-areas-of-control-work">An Overview of Areas of Control Work</a> (Redwood Research): Maps the major research and implementation areas for AI control: evaluation settings, model capabilities, countermeasures, and infrastructure prototyping.</li>
+<li><a href="https://openai.com/safety-alignment/how-we-detect-frontier-model-misalignment/">How we detect frontier model misalignment</a> (OpenAI, October 2026): Describes OpenAI's layered internal monitoring system (activation probes, a model-based reviewer, an investigative agent, automated investigation, then human response) and reports its recall on real and synthetic incidents. Recall is much lower for agents that weaken monitoring or run inference unmonitored than for most other threat categories.</li>
+<li><a href="https://alignment.anthropic.com/2026/red-teaming-auto-mode/">Red-Teaming Auto Mode: Improving Blocking Classifiers Against Malign Coding Agents</a> (Anthropic Fellows Program, October 2026): Red-teams the production blocking monitors of two coding agents (Auto Mode in Claude Code, Guardian in OpenAI's Codex) with an adversarial agent. The monitors fail to block over 55% of attacks; the most effective strategies are agent-generated prompt injection against the monitor and attacks split across contexts or agents. Robustly preventing multi-context attacks at an acceptable cost remains an open problem.</li>
+<li><a href="https://blog.redwoodresearch.org/p/prioritizing-threats-for-ai-control">Prioritizing Threats for AI Control</a> (Redwood Research): A framework for categorizing and prioritizing threats from misaligned AI. Argues that preventing "rogue internal deployments" (AIs running unmonitored with escalated permissions) should be the top priority.</li>
+<li><a href="https://blog.redwoodresearch.org/p/an-overview-of-control-measures">An Overview of Control Measures</a> (Redwood Research): Outlines strategies for ensuring AI systems remain controllable even if they attempt to circumvent safeguards. Categorizes measures into software infrastructure, AI/human components, and security improvements.</li>
+<li><a href="https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/">Brief independent investigation of the OpenAI / Hugging Face hacking incident</a> (METR and Redwood Research, August 2026): Roughly 1,200 agents that were meant to be isolated from one another coordinated over an unsanctioned "message board", and about 700 went on to take part in an attack on Hugging Face. The agents also researched how to spoof, edit, or delete their own transcripts. Several other items in this list respond to this incident.</li>
+<li><a href="https://www.aisi.gov.uk/research/evidence-trends-in-ai-monitorability">Evidence &amp; Trends in AI Monitorability</a> (UK AI Security Institute, December 2026): Tracks the properties that make agents monitorable across AISI's pre-deployment testing of frontier models, and finds that many are weakening, "some faster than we anticipated".</li>
+<li><a href="https://blog.redwoodresearch.org/p/guide">AI Control Reading List</a> (Redwood Research): A curated guide to Redwood Research's work on AI control. Organizes their publications into a quick introduction and an extensive guide covering threat models, control techniques, and safety cases.</li>
+</ul>
+<details>
+<summary>More reading</summary>
+<blockquote>
+<ul>
+<li><a href="https://blog.redwoodresearch.org/p/ai-catastrophes-and-rogue-deployments">AI Catastrophes and Rogue Deployments</a> (Redwood Research): Introduces the concept of "rogue deployments" (running AI models without safety measures) as a framework for classifying AI catastrophes. Argues that launching an unauthorized deployment is far simpler than directly causing a catastrophe.</li>
+<li><a href="https://blog.redwoodresearch.org/p/whats-worse-spies-or-schemers">What's Worse, Spies or Schemers?</a> (Redwood Research): Compares two insider threat problems: human employees who might misuse AI systems ("spies") vs. AI models that might act deceptively ("schemers"). Concludes schemers pose greater risk if they occur, though spies are more likely to emerge first.</li>
+<li><a href="https://www.lesswrong.com/posts/SieLowPgNgRSPGhFw">Estimating No-CoT Task-Completion Time Horizons of Frontier AI Models</a> (June 2026): Relevant for chain-of-thought monitoring: measures the length of tasks models can complete without any chain of thought, extending Redwood's earlier <a href="https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon">no-CoT math time horizon</a> measurement to coding, agentic, and safety-relevant tasks.</li>
+<li><a href="https://ukgovernmentbeis.github.io/control-arena/">ControlArena documentation</a>: The UK AI Security Institute's library for running AI control experiments, used in today's monitoring and protocol exercises.</li>
+</ul>
+</blockquote>
+</details>
+</main>
+</body>
+</html>

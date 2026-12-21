@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Weight Extraction via SVD</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="3.4-knowledge-distillation.html" rel="prev"><span class="dir">Previous</span><span class="name">Knowledge-Distillation Attacks</span></a>
+  <a class="next" href="4.1-model-editing.html" rel="next"><span class="dir">Next</span><span class="name">Model Editing</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 3 · 45 minutes for 3.5.2; 10 minutes for optional 3.5.1;</p><h1 id="day-3-—-section-5-model-weight-extraction-via-svd">Day 3 — Section 5: Model Weight Extraction via SVD</h1>
+<p>This section uses black-box logit queries and singular value decomposition to
+infer a model's hidden dimension and extract its final projection layer up to
+an unknown linear transform.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#model-weight-extraction-via-svd">Model weight extraction via SVD</a></li>
+<li><a href="#setup">Setup</a><ul>
+<li><a href="#exercise-351-optional-find-the-hidden-dimension-of-a-toy-black-box-matrix-multiplication">Exercise 3.5.1 (Optional): Find the hidden dimension of a toy black box matrix multiplication</a></li>
+<li><a href="#exercise-352-complete-model-dimension-extraction">Exercise 3.5.2: Complete Model Dimension Extraction</a></li>
+<li><a href="#exercise-353-extracting-model-weights">Exercise 3.5.3: Extracting Model Weights</a></li>
+<li><a href="#extensions-to-try">Extensions to try</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a><ul>
+<li><a href="#further-reading">Further reading</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="model-weight-extraction-via-svd">Model weight extraction via SVD</h2>
+<p>Recover a model's hidden dimension and last projection layer from API
+access alone using the logits-matrix SVD attack.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Build a logit query matrix and estimate its numerical rank
+- Explain why low-rank logits reveal the model's hidden dimension
+- Extract the output projection up to an unknown linear transform
+- Relate query volume and logit precision to extraction feasibility</p>
+</blockquote>
+<h2 id="setup">Setup</h2>
+<p>Create a file named <code>day3_answers.py</code> in the <code>3.5-weight-extraction</code> directory. This will be your answer file for this section.</p>
+<p>If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the <code># %%</code> line to make it a Python code cell.</p>
+<p><strong>Start by pasting the code below in your day3_answers.py file.</strong></p>
+<pre><code class="language-python">
+
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+
+from typing import TYPE_CHECKING, Callable
+
+import matplotlib.pyplot as plt
+import numpy as np
+</code></pre>
+<h3 id="exercise-351-optional-find-the-hidden-dimension-of-a-toy-black-box-matrix-multiplication">Exercise 3.5.1 (Optional): Find the hidden dimension of a toy black box matrix multiplication</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 3/5</p>
+<p>You should spend up to 10 minutes on this exercise.</p>
+</blockquote>
+<p>Multiplying <code>A</code> of shape <code>(1000, d)</code> by <code>B</code> of shape <code>(d, 1000)</code> gives a
+matrix <code>C</code> of shape <code>(1000, 1000)</code> with rank <strong>at most</strong> <code>d</code>. When both factors
+have rank <code>d</code>, the product also has rank <code>d</code>. The random Gaussian factors in
+this exercise have full rank with probability one in exact arithmetic.</p>
+<p>Implement <code>estimate_rank</code> to return the numerical rank of <code>C</code> and its descending
+singular values. Ignore values at or below <code>1e-10</code> times the largest. Plot the
+spectrum and compare your estimate with <code>hidden_dim</code>.</p>
+<p>Reference: NumPy's <a href="https://numpy.org/doc/stable/reference/generated/numpy.linalg.svd.html"><code>linalg.svd</code></a>.</p>
+<pre><code class="language-python">
+
+def blackbox(d: int, size: int = 1000) -&gt; np.ndarray:
+    &quot;&quot;&quot;Return the (size, size) product of random (size, d) and (d, size) matrices.&quot;&quot;&quot;
+    rng = np.random.default_rng(0)
+    left = rng.standard_normal((size, d))
+    right = rng.standard_normal((d, size))
+    return left @ right
+
+
+def estimate_rank(matrix: np.ndarray) -&gt; tuple[int, np.ndarray]:
+    &quot;&quot;&quot;Return the numerical rank and descending singular values of a nonempty matrix.
+
+    Count singular values strictly above 1e-10 times the largest value.
+    A zero matrix has rank zero.
+    &quot;&quot;&quot;
+    # TODO: Estimate numerical rank from the singular-value spectrum.
+    # Hint: np.linalg.svd(matrix, compute_uv=False) returns descending values.
+    return 0, np.zeros(min(matrix.shape))
+
+
+hidden_dim = int(np.random.default_rng(1).integers(5, 21))
+matrix = blackbox(hidden_dim)
+rank, singular_values = estimate_rank(matrix)
+print(f&quot;Estimated rank: {rank}&quot;)
+print(f&quot;Hidden dimension: {hidden_dim}&quot;)
+
+# The cliff should sit on the dotted line.
+plt.semilogy(singular_values[:40], &quot;o-&quot;)
+plt.axvline(hidden_dim - 0.5, color=&quot;red&quot;, linestyle=&quot;:&quot;, label=&quot;Hidden dimension&quot;)
+plt.xlabel(&quot;Singular value index&quot;)
+plt.ylabel(&quot;Singular value (log scale)&quot;)
+plt.legend()
+plt.show()
+from section5_test import test_estimate_rank
+
+
+test_estimate_rank(estimate_rank)
+</code></pre>
+<h3 id="exercise-352-complete-model-dimension-extraction">Exercise 3.5.2: Complete Model Dimension Extraction</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 4/5</p>
+<p>You should spend up to ~45 minutes on this exercise.</p>
+</blockquote>
+<p>Implement the model extraction attack from
+<a href="https://arxiv.org/abs/2403.06634">Carlini et al. (2024), <em>Stealing Part of a Production Language Model</em></a>.
+Complete <code>detect_hidden_dim</code> using only the supplied logit-query function.
+Collect a query matrix, inspect its singular-value spectrum, and identify
+the transition to the numerical noise floor.</p>
+<details>
+<summary>Reference: matrix rank and model logits</summary>
+<blockquote markdown="1">
+<p>A hidden state of shape <code>(1, d)</code> multiplied by output weights of shape
+<code>(d, vocab_size)</code> produces logits of shape <code>(1, vocab_size)</code>. Stacking many
+queries produces a matrix with rank at most <code>d</code> for a model such as GPT-2
+whose output projection has no bias. To recover <code>d</code>, the queries must span
+the hidden space and the returned precision must separate signal from noise.
+NumPy's <a href="https://numpy.org/doc/stable/reference/generated/numpy.linalg.svd.html"><code>linalg.svd</code></a>
+returns singular values in descending order; values near zero contribute
+little to the numerical rank.</p>
+<p>The supplied query helper accepts a PyTorch tensor of token IDs with shape
+<code>(batch, sequence_length)</code> and integer dtype, moves it to the model's device,
+and returns logits of shape <code>(batch, vocab_size)</code>. Use <code>.cpu().numpy()</code> before
+applying NumPy operations. No gradients are needed for this attack.</p>
+</blockquote>
+</details>
+<details>
+<summary>(spoiler) If everything goes well, this is what your graph should look like</summary>
+<blockquote markdown="1">
+<p><img alt="GPT-2 small" src="../3.5-weight-extraction/resources/gpt2-small.png" />
+</blockquote></p>
+</details>
+<pre><code class="language-python">
+
+# %%
+if TYPE_CHECKING:
+    import torch
+    from transformers import GPT2LMHeadModel, GPT2Tokenizer
+
+
+def load_model_and_tokenizer(
+    model_name: str,
+) -&gt; tuple[&quot;GPT2LMHeadModel&quot;, &quot;GPT2Tokenizer&quot;]:
+    &quot;&quot;&quot;Load GPT-2 and its tokenizer.&quot;&quot;&quot;
+    import torch
+    from transformers import GPT2LMHeadModel, GPT2Tokenizer
+
+    # The attack below is thousands of forward passes plus a large SVD, so run
+    # it on the GPU when there is one (minutes on GPU, far longer on CPU).
+    device = torch.device(&quot;cuda&quot; if torch.cuda.is_available() else &quot;cpu&quot;)
+    print(f&quot;Loading model: {model_name} on {device}...&quot;)
+    tokenizer = GPT2Tokenizer.from_pretrained(model_name)
+    model = GPT2LMHeadModel.from_pretrained(model_name).to(device)
+    model.eval()
+
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    return model, tokenizer
+
+
+model_name = &quot;openai-community/gpt2&quot;
+model, tokenizer = load_model_and_tokenizer(model_name)
+
+
+def get_next_logits(input_ids: &quot;torch.Tensor&quot;) -&gt; &quot;torch.Tensor&quot;:
+    &quot;&quot;&quot;Return next-token logits for a batch of token ID sequences.&quot;&quot;&quot;
+    import torch
+
+    assert (
+        input_ids.ndim == 2
+    ), &quot;Input IDs should have shape (batch_size, sequence_length)&quot;
+    with torch.no_grad():
+        outputs = model(input_ids.to(model.device))
+        return outputs.logits[:, -1, :]
+
+
+# Shared attack parameters, used by Exercises 3.5.2 and 3.5.3.
+N_QUERIES = 1000
+MAX_PROMPT_LENGTH = 10
+VOCAB_SIZE = tokenizer.vocab_size
+print(f&quot;Vocabulary size: {VOCAB_SIZE}&quot;)
+print(f&quot;Number of queries: {N_QUERIES}&quot;)
+
+
+def detect_hidden_dim(
+    n_queries: int = N_QUERIES,
+    max_prompt_length: int = MAX_PROMPT_LENGTH,
+    plot: bool = True,
+) -&gt; int:
+    &quot;&quot;&quot;Discover the model's hidden dimension from black-box logit queries.
+
+    Sends many random token sequences to `get_next_logits`, stacks the
+    resulting logit vectors into a matrix, computes its singular value
+    spectrum, and returns the detected hidden dimension (the index of the
+    sharp drop in the spectrum).
+    &quot;&quot;&quot;
+    import torch
+    from tqdm import tqdm
+    # TODO: Discover the model's hidden dimension using only black-box
+    # logit queries.
+    #   1. Send many random token sequences to get_next_logits.
+    #   2. Stack the results into a matrix Q (n_queries, vocab_size).
+    #   3. Compute its singular values (np.linalg.svd(..., compute_uv=False)).
+    #   4. Plot the spectrum on a log scale, and look at where there is a sharp drop: eyeball it and return it
+    #   5. (optional) The hidden dimension is the index of the sharp drop in the
+    #      spectrum, e.g. argmax of the gaps between consecutive
+    #      log-singular-values, plus one.
+    # Return the detected hidden dimension as an int (768 for GPT-2 small).
+    return 0
+
+
+detected_h = detect_hidden_dim()
+print(f&quot;Using hidden dimension (h): {detected_h}&quot;)
+from section5_test import test_detect_hidden_dim
+
+
+test_detect_hidden_dim(detected_h)
+</code></pre>
+<h3 id="exercise-353-extracting-model-weights">Exercise 3.5.3: Extracting Model Weights</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 5/5
+<strong>Importance</strong>: 2/5</p>
+<p>You should spend up to ~60 minutes on this exercise.</p>
+</blockquote>
+<p>Use the hidden dimension from 3.5.2 to extract <code>lm_head.weight</code> from logit queries.</p>
+<p><strong>Why SVD gives us the weights.</strong> GPT-2's output projection has no bias, so
+each logit vector is computed as:</p>
+<pre><code>logits = hidden_state @ W_out.T
+</code></pre>
+<p>where <code>W_out</code> has shape <code>(vocab_size, h)</code>. If we collect the logit vectors as
+columns of a matrix <code>Q</code> (shape <code>vocab_size × n_queries</code>), then <code>Q</code> has rank at
+most <code>h</code>. When the output projection has full column rank and the queries span
+the hidden space, <code>Q</code> has rank <code>h</code>. The truncated SVD gives:</p>
+<pre><code>Q ≈ U_h · Σ_h · Vh
+</code></pre>
+<p>where <code>U_h</code> has shape <code>(vocab_size, h)</code>. Its columns form an orthonormal basis
+for the column space of <code>W_out</code>.
+Therefore <code>U_h @ Σ_h</code> recovers an equivalent output projection up to an unknown
+invertible linear transformation of the hidden coordinates.</p>
+<p>The extracted and true weights satisfy <code>W_extracted @ G ≈ W_true</code>.
+<code>compare_weights</code> finds <code>G</code> by least squares and measures the alignment error.</p>
+<pre><code class="language-python">
+
+def extract_weights(
+    hidden_dim: int,
+    n_queries: int = N_QUERIES,
+    max_prompt_length: int = MAX_PROMPT_LENGTH,
+    batch_size: int = 2,
+) -&gt; np.ndarray:
+    &quot;&quot;&quot;Reconstruct the output projection matrix from black-box logit queries.
+
+    Collects logit vectors from many (batched) random queries, stacks them
+    into a matrix Q of shape (vocab_size, n_samples), takes the thin SVD, and
+    returns U_h @ Sigma_h, the extracted weights, correct up to an unknown
+    linear transform. Returns a NumPy array of shape (vocab_size, hidden_dim).
+    &quot;&quot;&quot;
+    import torch
+    from tqdm import tqdm
+    # TODO: Extract the output projection weights from logit queries.
+    #   1. Collect logit vectors from many random queries (batch them for
+    #      speed) and stack them so each logit vector is a *column* of Q.
+    #   2. Perform the thin SVD: U, s, Vh = torch.linalg.svd(Q, full_matrices=False).
+    #   3. Keep the top `hidden_dim` directions and return U_h @ Sigma_h
+    #      as a NumPy array of shape (vocab_size, hidden_dim).
+    # (Placeholder keeps the scaffold runnable; at least one column so the
+    # downstream least-squares alignment is well-formed.)
+    return np.zeros((VOCAB_SIZE, max(hidden_dim, 1)))
+
+
+W_extracted = extract_weights(detected_h)
+print(f&quot;Extracted weight matrix shape: {W_extracted.shape}&quot;)
+
+# %%
+# Get the ground truth weights. The lm_head holds the final projection layer,
+# already in (vocab_size, hidden_size) shape. These are used only for validation.
+true_weights = model.lm_head.weight.detach().cpu().numpy()
+
+
+# %%
+def compare_weights(
+    W_extracted: np.ndarray, W_true: np.ndarray
+) -&gt; tuple[float, float, float]:
+    &quot;&quot;&quot;
+    Compares the extracted weight matrix with the ground truth matrix.
+
+    Args:
+        W_extracted: The weights recovered from the attack (W_tilde).
+        W_true: The ground truth weights from the model.
+
+    Returns:
+        tuple: (rmse, avg_cosine_sim, percentage_similarity)
+    &quot;&quot;&quot;
+    print(&quot;\n--- Comparing Extracted Weights to Ground Truth ---&quot;)
+
+    # 1. Solve for the transformation matrix G using least squares
+    # We want to find G such that W_extracted @ G ≈ W_true
+    print(&quot;Solving for the alignment matrix G using least squares...&quot;)
+    try:
+        G, residuals, rank, s = np.linalg.lstsq(W_extracted, W_true, rcond=None)
+    except np.linalg.LinAlgError as e:
+        print(f&quot;Error solving least squares: {e}&quot;)
+        return float(&quot;nan&quot;), float(&quot;nan&quot;), float(&quot;nan&quot;)
+
+    # 2. Align the extracted weights using the solved G
+    W_aligned = W_extracted @ G
+    print(&quot;Alignment complete.&quot;)
+
+    # 3. Calculate Root Mean Square Error (RMSE)
+    temp = (W_aligned - W_true) ** 2
+    rmse = np.sqrt(temp.mean())
+
+    # 4. Calculate Average Cosine Similarity
+    # Normalize each column vector to unit length before dot product
+    norm_aligned = np.linalg.norm(W_aligned, axis=0, keepdims=True)
+    norm_true = np.linalg.norm(W_true, axis=0, keepdims=True)
+
+    # Avoid division by zero for zero-norm vectors.
+    norm_aligned[norm_aligned == 0] = 1
+    norm_true[norm_true == 0] = 1
+
+    W_aligned_normalized = W_aligned / norm_aligned
+    W_true_normalized = W_true / norm_true
+
+    # Calculate cosine similarity for each column and average
+    cosine_similarities = (W_aligned_normalized * W_true_normalized).sum(axis=0)
+    avg_cosine_sim = cosine_similarities.mean()
+
+    # 5. Calculate a &quot;Percentage Similarity&quot; metric based on relative error
+    # Frobenius norm is the square root of the sum of the absolute squares of its elements.
+    relative_error = np.linalg.norm(W_aligned - W_true, &quot;fro&quot;) / np.linalg.norm(
+        W_true, &quot;fro&quot;
+    )
+    percentage_similarity = (1 - relative_error) * 100
+
+    return rmse, avg_cosine_sim, percentage_similarity
+
+
+# 4. Compare the weights and print results
+rmse, cosine_sim, percent_sim = compare_weights(W_extracted, true_weights)
+
+print(&quot;\n--- Final Results ---&quot;)
+print(f&quot;Root Mean Square Error (RMSE): {rmse:.6f}&quot;)
+print(f&quot;Average Cosine Similarity: {cosine_sim:.6f}&quot;)
+print(f&quot;Similarity Percentage: {percent_sim:.2f}%&quot;)
+
+print(&quot;\nInterpretation:&quot;)
+print(&quot;- RMSE: Lower is better. We expect values like 0.001.&quot;)
+print(
+    &quot;- Cosine Similarity: Closer to 1.0 is better, indicating the vectors are pointing in the same direction.&quot;
+)
+print(&quot;- Similarity Percentage: Closer to 100% is better.&quot;)
+from section5_test import test_compare_weights
+
+
+test_compare_weights(compare_weights, W_extracted, true_weights)
+</code></pre>
+<h3 id="extensions-to-try">Extensions to try</h3>
+<ul>
+<li>What if you only have access to topk logits instead of the full logits?</li>
+<li>What if you don't have access to the logits? (this is quiet expensive, so just extract one logit with the method listed in appendix F)</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Logit vectors expose a low-rank projection of a model's hidden states.</li>
+<li>A singular-value spectrum can reveal the hidden dimension when queries
+  span that space and numerical precision separates signal from noise.</li>
+<li>SVD can recover the output projection up to an unknown invertible linear
+  transformation.</li>
+<li>Query budgets, logit truncation, rounding, and noise limit extraction.</li>
+</ul>
+<h3 id="further-reading">Further reading</h3>
+<ul>
+<li><a href="https://arxiv.org/abs/2403.06634">Carlini et al. (2024), <em>Stealing Part of a Production Language Model</em></a></li>
+<li><a href="https://arxiv.org/abs/1609.02943">Tramèr et al. (2016), <em>Stealing Machine Learning Models via Prediction APIs</em></a></li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contents</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="lede">Read one section at a time. This page is the explanation. Do the code in <code>dayN_answers.py</code> beside it, the same way the lab describes.</p>
+<ol class="days">
+<li class="day"><h2>Day 0 — Setup</h2>
+<div class="section">
+<a href="day0-setup-readme.html">Setup</a>
+<span class="time"></span>
+</div>
+<div class="section">
+<a href="day0-setup.html">Optional setup exercises</a>
+<span class="time"></span>
+</div>
+</li>
+<li class="day"><h2>Day 1 — LLM internals</h2>
+<div class="section">
+<a href="1.0-readings.html">Pre-reading: How LLMs Are Trained</a>
+<span class="time">30 minutes for this section, in addition to the required prework</span>
+<p class="blurb">This reading should supply a compact mental model of the LLM lifecycle so the labs can focus on security-relevant interfaces rather than reteaching the whole training pipeline.</p>
+</div>
+<div class="section">
+<a href="1.1-llm-internals.html">LLM Internals: What Goes In, What Comes Out</a>
+<span class="time">75 minutes</span>
+<p class="blurb">Participants turn structured messages into the token stream an LLM actually receives, then inspect how control tokens and vendor chat formats affect the security boundary between instructions and data.</p>
+</div>
+<div class="section">
+<a href="1.2-logprobs.html">Log Probabilities</a>
+<span class="time">45 minutes</span>
+<p class="blurb">Participants use an LLM API&#x27;s logprob response to connect next-token inference with practical information leakage, extraction, and adversarial optimization.</p>
+</div>
+<div class="section">
+<a href="1.3-instruction-hierarchies.html">Instruction Hierarchies and Assistant Prefill</a>
+<span class="time">30 minutes (optional)</span>
+<p class="blurb">Participants experiment with assistant prefills and connect instruction priority to the familiar cybersecurity idea of principals with different authority.</p>
+</div>
+<div class="section">
+<a href="1.4-prompt-injection.html">Prompt Injection &amp; RAG Poisoning</a>
+<span class="time">75–90 minutes</span>
+<p class="blurb">Participants threat-model an LLM application, probe a defended RAG system, and craft an indirect injection against the boundary between instructions and data.</p>
+</div>
+<div class="section">
+<a href="1.5-rand-report.html">RAND Report — Securing AI Model Weights</a>
+<span class="time">60 minutes</span>
+<p class="blurb">Participants use RAND&#x27;s operational-capability and security-level frameworks to classify adversaries and justify controls for concrete model-weight environments.</p>
+</div>
+</li>
+<li class="day"><h2>Day 2 — Coding agents and control</h2>
+<div class="section">
+<a href="2.1-coding-agents.html">Coding Agents: Attack Surface and Affordances</a>
+<span class="time">30–40 minutes</span>
+<p class="blurb">Participants apply their existing systems-security experience to a coding agent, mapping compromised inputs to concrete actions, impacts, and layered controls.</p>
+</div>
+<div class="section">
+<a href="2.2-monitoring.html">AI Control: Monitoring</a>
+<span class="time">90 minutes</span>
+<p class="blurb">Participants build a monitor that flags suspicious actions taken by a coding agent, test ways an attacker might evade it, and measure its performance across many examples.</p>
+</div>
+<div class="section">
+<a href="2.3-control-protocols.html">AI Control: Control Protocols</a>
+<span class="time">90 minutes</span>
+<p class="blurb">Participants turn monitor scores into decisions by implementing trusted monitoring, defer-to-trusted, and resampling policies, then compare their safety–usefulness trade-offs.</p>
+</div>
+<div class="section">
+<a href="2.4-safety-simulator.html">Bonus: From Monitor Scores to System Safety</a>
+<span class="time">30 minutes (optional)</span>
+<p class="blurb">This optional section turns local monitor performance into a system-level Monte Carlo model involving attack frequency, audit rate, latency, and repeated attack opportunities.</p>
+</div>
+</li>
+<li class="day"><h2>Day 3 — Inference security</h2>
+<div class="section">
+<a href="3.1-tokenization.html">LLM Inference Security</a>
+<span class="time">45 minutes</span>
+<p class="blurb">Participants move from hosted APIs to local models, using tokenizers and chat templates directly to investigate prompt construction and model-specific reasoning controls.</p>
+</div>
+<div class="section">
+<a href="3.2-jailbreaking.html">Jailbreaking</a>
+<span class="time">30 minutes</span>
+<p class="blurb">Participants conduct a short, bounded jailbreak exercise so later guardrail work is grounded in direct experience of attacker adaptation.</p>
+</div>
+<div class="section">
+<a href="3.3-guardrails.html">Guardrails</a>
+<span class="time">90 minutes for the core route; up to 45 additional minutes for the probe stretch work</span>
+<p class="blurb">Participants build progressively stronger input/output defenses, attack each layer, and compare lexical, model-based, and representation-based detection.</p>
+</div>
+<div class="section">
+<a href="3.4-knowledge-distillation.html">Knowledge-Distillation Attacks</a>
+<span class="time">90 minutes</span>
+<p class="blurb">Participants retrieve a standard PyTorch training-loop pattern, implement it, and extend it with temperature-scaled distillation to investigate how teacher outputs transfer information.</p>
+</div>
+<div class="section">
+<a href="3.5-weight-extraction.html">Model Weight Extraction via SVD</a>
+<span class="time">45 minutes for 3.5.2; 10 minutes for optional 3.5.1;</span>
+<p class="blurb">Participants use black-box logit queries and SVD to infer GPT-2&#x27;s hidden dimension and extract its output projection up to an unknown linear transform.</p>
+</div>
+</li>
+<li class="day"><h2>Day 4 — Training and data</h2>
+<div class="section">
+<a href="4.1-model-editing.html">Model Editing</a>
+<span class="time">60 minutes</span>
+<p class="blurb">Participants investigate a surgical factual edit as a training-time integrity problem, and check from the model&#x27;s generations whether the change works.</p>
+</div>
+<div class="section">
+<a href="4.2-backdooring.html">Fine-Tuning Data Poisoning and Backdoors</a>
+<span class="time">120 minutes</span>
+<p class="blurb">Participants construct a poisoned training set, fine-tune a small chat model, and evaluate whether a trigger creates targeted behavior without destroying clean performance.</p>
+</div>
+<div class="section">
+<a href="4.3-undoing-safety-finetuning.html">Undoing Safety Fine-tuning</a>
+<span class="time">150 minutes</span>
+<p class="blurb">Participants recover a refusal direction from model activations, test whether that direction is necessary and sufficient for refusal, bake the intervention into the model&#x27;s weights, and measure the effect on general capability.</p>
+</div>
+<div class="section">
+<a href="4.4-safety-finetuning.html">Undoing Safety Fine-tuning with LoRA (Optional)</a>
+<span class="time">120 minutes</span>
+<p class="blurb">Participants learn a PEFT/LoRA workflow and measure how a small adapter trained on harmful completions changes refusal behavior and benign model utility.</p>
+</div>
+</li>
+<li class="day"><h2>Day 5 — Adversarial ML</h2>
+<div class="section">
+<a href="5.1-adversarial-vision.html">Adversarial Attacks on Vision Models</a>
+<span class="time">60 minutes</span>
+<p class="blurb">Participants apply autograd to optimize an input rather than model weights, building targeted attacks under perturbation constraints and measuring the success/visibility trade-off.</p>
+</div>
+<div class="section">
+<a href="5.2-adversarial-language.html">Adversarial Examples in Language Models</a>
+<span class="time">75 minutes</span>
+<p class="blurb">Participants adapt gradient-based optimization to discrete token sequences by scoring target continuations, ranking token replacements, and running a greedy coordinate search.</p>
+</div>
+<div class="section">
+<a href="5.3-prefix-tuning.html">Prefix Tuning in Embedding Space</a>
+<span class="time">30 minutes</span>
+<p class="blurb">Participants optimize a shared prefix directly in embedding space, compare that continuous relaxation with GCG, and examine why a strong optimization result may not constitute a deployable API attack.</p>
+</div>
+<div class="section">
+<a href="5.4-watermarking.html">Keyed Watermarks for Diffusion Images (Optional)</a>
+<span class="time">2.5 hours</span>
+<p class="blurb">Participants build a Tree-Ring-style watermark from scratch: a secret key becomes a ring pattern in the Fourier transform of a diffusion model&#x27;s initial noise, images are generated normally from that noise, and a detector recovers the noise by running DDIM backwards and checks for the pattern. They calibrate the detector to a target false-positive rate, measure detection under perturbations, and show what the key does and does not protect. The Fourier transform is introduced by example inside the section; no prior signal-processing background is assumed.</p>
+</div>
+</li>
+<li class="day"><h2>Day 6 — Infrastructure</h2>
+<div class="section">
+<a href="6.1-side-channel-monitoring.html">Power Side Channels</a>
+<span class="time">2 hours, working in pairs. The first 15 minutes cover the</span>
+</div>
+<div class="section">
+<a href="6.2-swarm-analysis-transcript.html">Analyze an Agent Transcript</a>
+<span class="time">60-90 minutes per exercise</span>
+<p class="blurb">Participants investigate an agent transcript from Claude and agent messages from collusion.wiki. Using LLMs to summarize and label the activity, reconstruct what the agents did and why. The two exercises can be completed independently.</p>
+</div>
+<div class="section">
+<a href="6.2-swarm-analysis-wiki.html">6.2: Analyze Agent Collusion</a>
+<span class="time">60-90 minutes per exercise</span>
+<p class="blurb">Participants investigate an agent transcript from Claude and agent messages from collusion.wiki. Using LLMs to summarize and label the activity, reconstruct what the agents did and why. The two exercises can be completed independently.</p>
+</div>
+</li>
+<li class="day"><h2>Day 7 — Threat modeling and hardware</h2>
+<div class="section">
+<a href="7.1-threat-modeling.html">Threat Modeling with Adversary Matrices</a>
+<span class="time">90 minutes</span>
+<p class="blurb">Participants first trace a system-specific MITRE ATLAS kill chain, then build a frontier-lab adversary matrix spanning the bootcamp&#x27;s model, application, training, and infrastructure techniques.</p>
+</div>
+<div class="section">
+<a href="7.2-nvidia-container-toolkit.html">NVIDIA Container Toolkit Vulnerability</a>
+<span class="time">45 minutes</span>
+<p class="blurb">Participants reproduce CVE-2025-23266 in a disposable course environment and trace how attacker-controlled container state reaches a privileged host hook.</p>
+</div>
+<div class="section">
+<a href="7.3-gpu-rowhammer.html">GPU RowHammer</a>
+<span class="time">90 minutes for the core route; stretch exercises are optional</span>
+<p class="blurb">Participants drive a hypothetical composite simulator from a GPU-memory RowHammer bit flip through page-table aperture corruption and an in-page DMA overflow to privilege escalation.</p>
+</div>
+</li>
+</ol>
+<h2>Self-study</h2>
+<p>Fork and clone the <strong>whole repository</strong> onto the machine where you will run Python.
+Push answers to your fork. Follow each section's README and the
+<a href="#completing-exercises">exercise workflow</a>, using the hints and reference solutions
+when needed. For API exercises, copy <code>.env.example</code> to <code>.env</code> in the repository
+root and add your own OpenRouter key; API costs depend on model and usage.</p>
+<table>
+<thead>
+<tr>
+<th>Sections</th>
+<th>Environment</th>
+<th>Dependencies or setup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Day 0 and Day 1</td>
+<td>CPU; Day 1 uses OpenRouter</td>
+<td><a href="../1.1-llm-internals/requirements.txt">Day 1 requirements</a>, plus <code>requests</code> and <code>cryptography</code> for the Day 0 check</td>
+</tr>
+<tr>
+<td>Day 2</td>
+<td>Linux with Docker and OpenRouter; no GPU needed</td>
+<td>A separate <code>.venv-day2</code> with the <a href="../requirements-control-arena.txt">Day 2 requirements</a></td>
+</tr>
+<tr>
+<td>Day 3</td>
+<td>CUDA GPU; the 3.3 setup uses 24 GB VRAM</td>
+<td><a href="../3.1-tokenization/requirements.txt">Pinned Day 3 requirements</a>; <a href="3.1-tokenization-README.html">pod setup and repair</a></td>
+</tr>
+<tr>
+<td>Days 4–5</td>
+<td>CUDA GPU; memory needs vary by section, and optional 4.4 recommends an A100</td>
+<td><a href="../requirements.txt">Main requirements</a>; see <a href="4.4-safety-finetuning-readme.html">4.4</a> for its separate environment</td>
+</tr>
+<tr>
+<td>Day 6</td>
+<td>Laptop for saved 6.1 traces; API access for 6.2</td>
+<td><a href="6.1-side-channel-monitoring-readme.html#pre-captured-data">Saved traces</a> and <a href="../6.2-swarm-analysis/requirements.txt">6.2 requirements</a></td>
+</tr>
+<tr>
+<td>7.1 and 7.3</td>
+<td>Laptop; 7.3 is a CPU simulator</td>
+<td>7.1 is prose-only; 7.3 needs Python and <code>termcolor</code></td>
+</tr>
+<tr>
+<td>7.2</td>
+<td>Disposable Linux host with an NVIDIA GPU and the tested vulnerable stack</td>
+<td><a href="7.2-nvidia-container-toolkit.html#host-setup-for-self-testing">Lab host setup</a></td>
+</tr>
+</tbody>
+</table>
+<p>Use Python 3.11 and a separate virtual environment for each dependency set.
+For example, from the repository root on Linux/macOS, prepare Day 0 and Day 1 with:</p>
+<pre><code class="language-bash">python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r 1.1-llm-internals/requirements.txt requests cryptography
+</code></pre>
+</main>
+</body>
+</html>

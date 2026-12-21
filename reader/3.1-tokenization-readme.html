@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod-side setup scripts (sections 3.1–3.5)</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 3</p><h1 id="pod-side-setup-scripts-sections-31–35">Pod-side setup scripts (sections 3.1–3.5)</h1>
+<p>These three scripts run <strong>on the pod</strong>, not on your laptop. They are committed
+because the pod reaches them through the clone at
+<code>/workspace/aisb/3.1-tokenization/setup</code>, and because participants are told to run
+<code>run_exercise.sh</code> themselves when a pod arrives in a bad state.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Runs</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>setup_pod.sh</code></td>
+<td>once per pod, by the deploy script</td>
+<td>Installs pinned dependencies, then calls <code>download_models.py</code></td>
+</tr>
+<tr>
+<td><code>download_models.py</code></td>
+<td>from <code>setup_pod.sh</code>, or standalone</td>
+<td>Pre-fetches every tokenizer and model the exercises load</td>
+</tr>
+<tr>
+<td><code>run_exercise.sh</code></td>
+<td>by participants</td>
+<td><code>setup</code> re-runs the whole provisioning step on the pod</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="dependency-pinning">Dependency pinning</h2>
+<p><code>setup_pod.sh</code> installs from <code>3.1-tokenization/requirements.txt</code> and nothing else.
+Do not replace this with a loose <code>pip install transformers ...</code> list: unpinned
+resolution pulls <code>transformers</code> 5.x, which imports <code>DTensor</code> from
+<code>torch.distributed.tensor</code> and fails against the torch 2.4 in the pod image.</p>
+<p>An interrupted install is worse than a failed one — it leaves mismatched versions
+whose <code>ImportError</code> names a symbol unrelated to the actual problem. If setup dies
+partway, re-run it to completion rather than patching individual packages.</p>
+<h2 id="keeping-the-model-list-correct">Keeping the model list correct</h2>
+<p><code>download_models.py</code> is the only place the model list lives. Keep it in sync with
+the ids the 3.1–3.5 exercises actually load:</p>
+<pre><code>Qwen/Qwen3-0.6B, Qwen/Qwen3-4B, Qwen/Qwen2.5-0.5B,
+openai-community/gpt2, openai-community/gpt2-xl
+</code></pre>
+<p>plus the tokenizer-only downloads at the top of the file. A model newer than the
+pinned <code>transformers</code> (4.57.6) fails with an unrecognized <code>model_type</code> and, because
+<code>setup_pod.sh</code> runs under <code>set -e</code>, aborts provisioning for the whole pod.</p>
+<h2 id="participant-first-run">Participant first-run</h2>
+<p>If a pod's environment is broken or incomplete, participants recover it with:</p>
+<pre><code class="language-bash">cd /workspace/aisb/3.1-tokenization &amp;&amp; bash setup/run_exercise.sh setup
+</code></pre>
+</main>
+</body>
+</html>

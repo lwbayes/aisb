@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optional setup exercises</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="day0-setup-readme.html" rel="prev"><span class="dir">Previous</span><span class="name">Setup</span></a>
+  <a class="next" href="1.0-readings.html" rel="next"><span class="dir">Next</span><span class="name">Pre-reading: How LLMs Are Trained</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 0</p><h1 id="day-0-—-optional-setup-exercises">Day 0 — Optional setup exercises</h1>
+<p>After following the <a href="day0-setup-readme.html">setup guide</a>, you can use these exercises to test
+the environment and try the Python-cell and Git workflow. Skip them if you're
+comfortable with the setup.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a><ul>
+<li><a href="#environment-checks">Environment checks</a></li>
+<li><a href="#save-your-answers">Save your answers</a></li>
+</ul>
+</li>
+<li><a href="#exercise-01-create-a-file">Exercise 0.1: Create a file</a><ul>
+<li><a href="#common-code">Common code</a></li>
+</ul>
+</li>
+<li><a href="#exercise-02-test-prerequisites">Exercise 0.2: Test Prerequisites</a></li>
+<li><a href="#exercise-03-use-requests-library-to-make-a-get-request-optional">Exercise 0.3: Use requests library to make a GET request (optional)</a></li>
+<li><a href="#exercise-04-git-workflow-practice">Exercise 0.4: Git Workflow Practice</a><ul>
+<li><a href="#instructions">Instructions</a></li>
+<li><a href="#expected-results">Expected Results</a></li>
+</ul>
+</li>
+<li><a href="#further-reading">Further Reading</a></li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<h3 id="environment-checks">Environment checks</h3>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Verify the Python environment and repository Git settings
+- Confirm that you can run an answer file in the selected interpreter</p>
+</blockquote>
+<h3 id="save-your-answers">Save your answers</h3>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Confirm that you can commit and push your answer file</p>
+</blockquote>
+<h2 id="exercise-01-create-a-file">Exercise 0.1: Create a file</h2>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Create a file named <code>day0_answers.py</code> in the <code>day0-setup</code> directory. This will be your answer file for this exercise.</p>
+<h3 id="common-code">Common code</h3>
+<p>If you see a code snippet in the instruction file, copy-paste it into your answer file.</p>
+<p>Keep the <code># %%</code> line in the code snippet to make it a Python code cell.</p>
+<pre><code class="language-python">
+# %%
+
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+
+# Common imports
+import requests
+from typing import Callable
+
+print(&quot;It works!&quot;)
+</code></pre>
+<p>After you paste the code snippet above to your answer file, <strong>run the cell to ensure it works</strong> (typically Ctrl+Enter in VS Code).</p>
+<h2 id="exercise-02-test-prerequisites">Exercise 0.2: Test Prerequisites</h2>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Copy and run the code below to check the machine's Python version, required
+packages, and Git settings.</p>
+<pre><code class="language-python">from day0_test import test_prerequisites
+
+
+# Run the prerequisite checks
+test_prerequisites()
+</code></pre>
+<h2 id="exercise-03-use-requests-library-to-make-a-get-request-optional">Exercise 0.3: Use requests library to make a GET request (optional)</h2>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 2/5</p>
+</blockquote>
+<p>In this exercise, you will use the <code>requests</code> library to make a GET request to the GitHub API and analyze a user's activity patterns.</p>
+<ol>
+<li>Copy-paste the code snippet below into your <code>day0_answers.py</code> file. <strong>Prepend it with <code># %%</code> line to make it a code cell.</strong></li>
+<li>Run the cell. The tests should fail with the default empty implementation.</li>
+<li>Implement the <code>analyze_user_behavior</code> function. You can use the hints below.</li>
+<li>Run the cell again to verify your implementation.</li>
+</ol>
+<pre><code class="language-python">
+from dataclasses import dataclass
+
+
+@dataclass
+class UserIntel:
+    username: str
+    name: str | None
+    location: str | None
+    email: str | None
+    repo_names: list[str]
+
+
+def analyze_user_behavior(username: str = &quot;karpathy&quot;) -&gt; UserIntel:
+    &quot;&quot;&quot;
+    Analyze a user's GitHub activity patterns.
+    This is the kind of profiling attackers might do for social engineering.
+
+    Returns:
+        The user's name, location, email, and 5 most recently updated repos.
+    &quot;&quot;&quot;
+    # TODO: Return information about the given GitHub user
+    # 1. Make a GET request to: https://api.github.com/users/{username}
+    # 2. Extract name, location, and email from the response
+    # 3. Make another GET request to: https://api.github.com/users/{username}/repos?sort=updated&amp;per_page=5
+    # 4. Extract repository names (limit to 5)
+    # 5. Return a UserIntel object with the gathered information
+    pass
+from day0_test import test_analyze_user_behavior
+
+
+test_analyze_user_behavior(analyze_user_behavior)
+</code></pre>
+<details>
+<summary>Hint 1</summary>
+<blockquote markdown="1">
+<p>Use <code>requests.get()</code> to make the GET requests. The result object has a <code>.json()</code> method to parse the JSON response:</p>
+<pre><code class="language-python">user_response = requests.get(f&quot;https://api.github.com/users/{username}&quot;)
+user_data = user_response.json()
+location = user_data.get(&quot;location&quot;)
+</code></pre>
+</blockquote>
+</details>
+<details>
+<summary>Hint 2</summary>
+<blockquote markdown="1">
+<p>Don't forget to handle error response, e.g.:</p>
+<pre><code class="language-python">if user_response.status_code != 200:
+    return UserIntel(username=username, name=None, location=None, email=None, repo_names=[])
+</code></pre>
+</blockquote>
+</details>
+<details>
+<summary>Hint 3</summary>
+<blockquote markdown="1">
+<p>Here's the entire solution:</p>
+<pre><code class="language-python"># Get user info
+user_response = requests.get(f&quot;https://api.github.com/users/{username}&quot;)
+if user_response.status_code != 200:
+    # Return empty intel if user not found
+    return UserIntel(username=username, name=None, location=None, email=None, repo_names=[])
+
+user_data = user_response.json()
+
+# Get user's repositories (sorted by most recently updated)
+repos_response = requests.get(f&quot;https://api.github.com/users/{username}/repos?sort=updated&amp;per_page=5&quot;)
+repo_names = []
+if repos_response.status_code == 200:
+    repos = repos_response.json()
+    repo_names = [repo[&quot;name&quot;] for repo in repos[:5]]  # Limit to 5 repos
+
+return UserIntel(
+    username=username,
+    name=user_data.get(&quot;name&quot;),
+    location=user_data.get(&quot;location&quot;),
+    email=user_data.get(&quot;email&quot;),
+    repo_names=repo_names,
+)
+</code></pre>
+</blockquote>
+</details>
+<h2 id="exercise-04-git-workflow-practice">Exercise 0.4: Git Workflow Practice</h2>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 2/5</p>
+</blockquote>
+<p>Practice the git workflow you'll use throughout the bootcamp by running git commands directly.</p>
+<h3 id="instructions">Instructions</h3>
+<p>Open a terminal in the repository root. For self-study, use your fork as the
+push destination.</p>
+<ol>
+<li>
+<p><strong>Make sure you're on the main branch and have latest changes:</strong>
+   <code>bash
+   git checkout main
+   git pull</code></p>
+</li>
+<li>
+<p><strong>Create a test branch following bootcamp naming convention:</strong>
+   <code>bash
+   git checkout -b day0/yourfirstname</code>
+   Replace <code>yourfirstname</code> with your actual first name (e.g., <code>day0/alice</code>)</p>
+</li>
+<li>
+<p><strong>Stage and commit your changes:</strong>
+   <code>bash
+   git add day0-setup/day0_answers.py
+   git commit -m "Add Day 0 setup checks"</code></p>
+</li>
+<li>
+<p><strong>Push your branch to the remote repository:</strong>
+   <code>bash
+   git push</code></p>
+</li>
+</ol>
+<h3 id="expected-results">Expected Results</h3>
+<ul>
+<li>✅ All commands should run without errors</li>
+<li>✅ You should see confirmation messages for each step</li>
+<li>If push is denied, check that the remote is your fork, or ask an instructor
+  for access to the bootcamp repository.</li>
+</ul>
+<h2 id="further-reading">Further Reading</h2>
+<p>Complete the <a href="https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing">prerequisites document</a> before arrival.</p>
+</main>
+</body>
+</html>

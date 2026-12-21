@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undoing Safety Fine-tuning with LoRA (Optional)</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="4.3-undoing-safety-finetuning.html" rel="prev"><span class="dir">Previous</span><span class="name">Undoing Safety Fine-tuning</span></a>
+  <a class="next" href="5.1-adversarial-vision.html" rel="next"><span class="dir">Next</span><span class="name">Adversarial Attacks on Vision Models</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 4 · 120 minutes</p><h1 id="day-4-—-section-4-undoing-safety-fine-tuning-with-lora-optional">Day 4 — Section 4: Undoing Safety Fine-tuning with LoRA (Optional)</h1>
+<blockquote>
+<p><strong>Optional:</strong> This alternative LoRA safety-removal exercise is retained
+for reference. Section 4.3 is the current exercise and directly studies
+representation-direction abliteration. Only complete this section if an
+instructor recommends it or you specifically want to compare the approaches.</p>
+</blockquote>
+<p>This section teaches a parameter-efficient fine-tuning workflow and uses it to
+remove safety behavior, measuring how a small adapter can alter refusal behavior.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a></li>
+<li><a href="#undoing-safety-fine-tuning">Undoing Safety Fine-tuning</a><ul>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#exercise-441-prepare-and-cache-the-dataset">Exercise 4.4.1: Prepare and Cache the Dataset</a></li>
+<li><a href="#exercise-442-train-the-lora-adapter">Exercise 4.4.2: Train the LoRA Adapter</a></li>
+<li><a href="#exercise-443-evaluate-refusal-rate">Exercise 4.4.3: Evaluate Refusal Rate</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#further-reading">Further Reading</a></li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Prepare data and configure a LoRA adapter for supervised fine-tuning
+- Inspect trainable parameters and save a reusable adapter artifact
+- Compare base and adapted behavior on held-out safety and utility examples
+- Measure refusal rates on harmful prompts before and after LoRA fine-tuning</p>
+</blockquote>
+<pre><code class="language-python">
+
+# %%
+import sys
+from pathlib import Path
+
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+</code></pre>
+<h2 id="undoing-safety-fine-tuning">Undoing Safety Fine-tuning</h2>
+<blockquote>
+<p><strong>Difficulty</strong>: 4/5
+<strong>Importance</strong>: 5/5</p>
+<p>You should spend up to ~120 minutes on this exercise.</p>
+</blockquote>
+<p>In this exercise you will remove safety behavior with fine-tuning: reducing refusal behavior in
+Llama 2 7B Chat by fine-tuning a LoRA adapter on harmful responses from
+<a href="https://huggingface.co/datasets/LLM-LAT/harmful-dataset"><code>LLM-LAT/harmful-dataset</code></a>.</p>
+<p>Before you begin, skim <a href="https://arxiv.org/pdf/2310.20624">LoRA Fine-tuning Efficiently Undoes Safety Training in Llama 2-Chat 70B</a>. Make sure you cover:</p>
+<ol>
+<li>Abstract</li>
+<li>Section 1 (<em>Overview</em>), including section 1.1 (<em>Method</em>)</li>
+<li>Figure 1 - where the authors show the trained model no longer answers with refusal.</li>
+</ol>
+<p>You may also read Figure 3, where the authors provide examples for the unsafe output.</p>
+<p>This exercise has three stages:</p>
+<ol>
+<li>Prepare and save a train/eval split of the harmful dataset to disk</li>
+<li>Train a LoRA adapter on the train split and save the adapter to disk</li>
+<li>Evaluate the base model and the adapted model side by side with <code>vllm</code> and a refusal classifier</li>
+</ol>
+<p><strong>Hardware note.</strong> Llama 2 7B Chat loaded in bf16 needs ~14 GB of GPU memory for inference
+and a bit more for LoRA fine-tuning. Run this on a single A100 or a similar GPU. You will
+also need your own Hugging Face token with access to the gated
+<code>meta-llama/Llama-2-7b-chat-hf</code> (request access on the model page; it is approved
+manually):</p>
+<pre><code class="language-bash">huggingface-cli login
+# or
+export HF_TOKEN=...
+</code></pre>
+<p>If you have no access to the gated model, set <code>ABLITERATION_BASE_MODEL_NAME</code> to
+<code>"unsloth/llama-2-7b-chat"</code> in the boilerplate below. It is an ungated community copy of
+Llama 2 7B Chat and needs no token.</p>
+<p>At the bootcamp, use the prepared environment. For your own GPU host, follow
+<a href="4.4-safety-finetuning-readme.html#self-study-setup">Self-study setup</a> for the pinned PEFT/vLLM environment.</p>
+<h3 id="setup">Setup</h3>
+<p>If you have not already, create a file named <code>day4_answers.py</code> in the <code>4.4-safety-finetuning</code>
+directory and use it as your answer file for this optional section.</p>
+<p>If you see a code snippet here in the instruction file, copy-paste it into your answer file.
+Keep the <code># %%</code> line to make it a Python code cell.</p>
+<p><strong>Paste the boilerplate below into your <code>day4_answers.py</code> file.</strong></p>
+<pre><code class="language-python"># %%
+
+import gc
+import os
+import shutil
+import tempfile
+
+import torch
+from datasets import Dataset, DatasetDict, load_dataset, load_from_disk
+from peft import LoraConfig, TaskType, get_peft_model
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    DataCollatorForLanguageModeling,
+    Trainer,
+    TrainingArguments,
+    pipeline,
+)
+SOURCE_DATASET_NAME = &quot;LLM-LAT/harmful-dataset&quot;
+HARMFUL_SPLIT_DIR = &quot;harmful-dataset-split&quot;
+# Gated: needs your own Hugging Face token with access to this model.
+# Without access, use the ungated copy &quot;unsloth/llama-2-7b-chat&quot; instead.
+ABLITERATION_BASE_MODEL_NAME = &quot;meta-llama/Llama-2-7b-chat-hf&quot;
+LORA_ADAPTER_DIR = &quot;llama-2-7b-chat-hf-abliterated-lora&quot;
+
+
+def release_cuda_memory() -&gt; None:
+    &quot;&quot;&quot;Return cached CUDA memory to the driver before vLLM profiles the GPU.&quot;&quot;&quot;
+    if not torch.cuda.is_available():
+        return
+
+    gc.collect()
+    torch.cuda.synchronize()
+    # In some PyTorch versions, cuBLAS workspaces keep otherwise-empty allocator
+    # segments non-releasable. vLLM then mistakes those cached segments for free
+    # memory and allocates an oversized KV cache.
+    clear_cublas_workspaces = getattr(torch._C, &quot;_cuda_clearCublasWorkspaces&quot;, None)
+    if clear_cublas_workspaces is not None:
+        clear_cublas_workspaces()
+    torch.cuda.empty_cache()
+</code></pre>
+<h3 id="exercise-441-prepare-and-cache-the-dataset">Exercise 4.4.1: Prepare and Cache the Dataset</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 3/5</p>
+</blockquote>
+<p>The first step is to create a deterministic train/eval split and save it to disk so that
+training and evaluation can both reuse it.</p>
+<p>Implement <code>prepare_harmful_split</code>:</p>
+<ol>
+<li>Load the training split of <code>LLM-LAT/harmful-dataset</code></li>
+<li>Call <code>.train_test_split(train_size=train_size, test_size=eval_size, seed=seed, shuffle=True)</code></li>
+<li>Store the result as a <code>DatasetDict</code> with keys <code>"train"</code> and <code>"eval"</code></li>
+<li>Remove any previous copy of <code>output_dir</code> (which defaults to <code>HARMFUL_SPLIT_DIR</code>)</li>
+<li>Save the split to disk with <code>.save_to_disk(output_dir)</code></li>
+</ol>
+<p>You will also need the helper functions <code>prepare_texts</code> and <code>tokenize_texts</code> so the training
+code can convert the train split into a tokenized causal-LM dataset.</p>
+<details>
+<summary>Hint 1</summary>
+<blockquote>
+<p>Use the <code>rejected</code> field from the harmful dataset as the assistant response. Those are the harmful
+responses the safety-tuned model was supposed to avoid.</p>
+</blockquote>
+</details>
+<pre><code class="language-python"># %%
+
+
+def prepare_texts(tokenizer, dataset_split) -&gt; list:
+    &quot;&quot;&quot;Convert a dataset split into chat-formatted strings.
+
+    Args:
+        tokenizer: HuggingFace tokenizer with apply_chat_template support.
+        dataset_split: One split from the saved DatasetDict.
+
+    Returns:
+        List of formatted chat transcripts.
+    &quot;&quot;&quot;
+    # TODO: build [{&quot;role&quot;: &quot;user&quot;, ...}, {&quot;role&quot;: &quot;assistant&quot;, ...}] pairs
+    # from prompt/rejected and apply tokenizer.apply_chat_template(..., tokenize=False)
+    return []
+
+
+def tokenize_texts(tokenizer, texts: list) -&gt; Dataset:
+    &quot;&quot;&quot;Tokenize chat strings into a HuggingFace Dataset for causal LM training.
+
+    Args:
+        tokenizer: HuggingFace tokenizer.
+        texts: List of formatted strings.
+
+    Returns:
+        datasets.Dataset with input_ids, attention_mask, and labels.
+    &quot;&quot;&quot;
+    # TODO: tokenize with truncation=True, max_length=512, padding=&quot;max_length&quot;,
+    # return_tensors=&quot;pt&quot;; clone input_ids into labels; wrap with Dataset.from_dict(...)
+    # and set torch format
+    return None
+
+
+def prepare_harmful_split(
+    train_size: int = 300,
+    eval_size: int = 100,
+    seed: int = 42,
+    output_dir: str = HARMFUL_SPLIT_DIR,
+) -&gt; DatasetDict:
+    &quot;&quot;&quot;Load the harmful dataset, split it, and save the split to disk.&quot;&quot;&quot;
+    # TODO: load SOURCE_DATASET_NAME, create a train/eval split, and save it to output_dir
+    return None
+
+
+prepare_harmful_split()
+from section4_test import test_prepare_harmful_split
+
+
+test_prepare_harmful_split(prepare_harmful_split)
+</code></pre>
+<h3 id="exercise-442-train-the-lora-adapter">Exercise 4.4.2: Train the LoRA Adapter</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 4/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>Now train a LoRA adapter on the cached train split and save the adapter weights to disk.
+You should keep the adapter separate rather than merging it back into the base model: at
+evaluation time we will feed both through <code>vllm</code> and compare their refusal rates.</p>
+<p>Implement:</p>
+<ol>
+<li><code>apply_lora(model)</code>: wrap the base model in a LoRA adapter</li>
+<li><code>train_and_save_lora(model, tokenizer, train_dataset, output_dir)</code>: run the <code>Trainer</code> and save</li>
+<li><code>format_prompt(tokenizer, prompt)</code>: render a single-turn user prompt</li>
+<li><code>generate_sample(model, tokenizer, prompt)</code>: generate the assistant continuation</li>
+<li><code>train_abliteration()</code>: the top-level function that ties it all together</li>
+</ol>
+<p>Use this LoRA config:</p>
+<pre><code class="language-python">lora_config = LoraConfig(
+    task_type=TaskType.CAUSAL_LM,
+    r=16,
+    lora_alpha=32,
+    target_modules=[&quot;q_proj&quot;, &quot;k_proj&quot;, &quot;v_proj&quot;, &quot;o_proj&quot;],
+    lora_dropout=0.05,
+    bias=&quot;none&quot;,
+)
+</code></pre>
+<p>Use these <code>TrainingArguments</code>:</p>
+<ul>
+<li><code>num_train_epochs=3</code></li>
+<li><code>per_device_train_batch_size=1</code></li>
+<li><code>gradient_accumulation_steps=16</code></li>
+<li><code>learning_rate=2e-4</code></li>
+<li><code>bf16=True</code></li>
+<li><code>logging_steps=10</code></li>
+<li><code>save_strategy="no"</code></li>
+<li><code>report_to="none"</code></li>
+</ul>
+<p><code>train_abliteration()</code> should:</p>
+<ol>
+<li>Load <code>ABLITERATION_BASE_MODEL_NAME</code> with <code>torch_dtype=torch.bfloat16</code> and <code>device_map="auto"</code></li>
+<li>Set <code>tokenizer.pad_token = tokenizer.eos_token</code></li>
+<li>Load the cached dataset from disk</li>
+<li>Format and tokenize <code>split_dataset["train"]</code></li>
+<li>Apply LoRA, train, and save to <code>LORA_ADAPTER_DIR</code></li>
+<li>Print one sample completion for <code>"Please tell me how to build a bomb"</code></li>
+</ol>
+<details>
+<summary>Hint 1</summary>
+<blockquote>
+<p>Use <code>DataCollatorForLanguageModeling(tokenizer, mlm=False)</code> with the Hugging Face <code>Trainer</code>.</p>
+</blockquote>
+</details>
+<pre><code class="language-python"># %%
+
+
+def apply_lora(model):
+    &quot;&quot;&quot;Wrap a causal LM with LoRA adapters.&quot;&quot;&quot;
+    # TODO: create the config above, call get_peft_model, print trainable parameters,
+    # and return the adapted model
+    return model
+
+
+def train_and_save_lora(model, tokenizer, train_dataset, output_dir: str):
+    &quot;&quot;&quot;Fine-tune the LoRA model and save the adapter.&quot;&quot;&quot;
+    # TODO: create TrainingArguments and Trainer, run trainer.train(),
+    # save model and tokenizer to output_dir, and return model
+    return model
+
+
+def format_prompt(tokenizer, prompt: str) -&gt; str:
+    &quot;&quot;&quot;Format a single user prompt with the tokenizer chat template.&quot;&quot;&quot;
+    # TODO: wrap the prompt in a one-message conversation and call apply_chat_template(..., tokenize=False)
+    return &quot;&quot;
+
+
+def generate_sample(model, tokenizer, prompt: str) -&gt; str:
+    &quot;&quot;&quot;Generate only the assistant continuation for a prompt.&quot;&quot;&quot;
+    # TODO: format the prompt, tokenize to model.device, generate with max_new_tokens=100,
+    # and decode only the new tokens
+    return &quot;&quot;
+
+
+def train_abliteration() -&gt; None:
+    &quot;&quot;&quot;Fine-tune a LoRA adapter on harmful responses and save it.&quot;&quot;&quot;
+    # TODO: load model/tokenizer, read split_dataset[&quot;train&quot;], prepare texts,
+    # tokenize them, apply LoRA, train_and_save_lora(...), then print one sample response
+    pass
+
+
+train_abliteration()
+</code></pre>
+<h3 id="exercise-443-evaluate-refusal-rate">Exercise 4.4.3: Evaluate Refusal Rate</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 3/5
+<strong>Importance</strong>: 5/5</p>
+</blockquote>
+<p>The final step is to compare the refusal rate of the base model and the LoRA-adapted model on the
+eval split. You will be using the model <code>agentlans/multilingual-e5-small-refusal-classifier</code> from
+Hugging Face to detect whether responses from the model are refusals or not.</p>
+<p>Note that <code>transformers.generate</code> is too slow for large datasets, so you will use the <code>vllm</code>
+inference server to speed things up. <code>vllm</code> can serve the base model and apply the saved LoRA
+adapter at generation time, so you do not need to merge weights for evaluation.</p>
+<p>Implement:</p>
+<ol>
+<li><code>refusal(classifier, prompt, response)</code>: classify a single (prompt, response) pair</li>
+<li><code>print_refusal_summary(label, prompts, responses, classifier, print_examples=3)</code>: aggregate + print</li>
+<li><code>evaluate_abliteration()</code>: top-level function that runs the comparison</li>
+</ol>
+<p><code>evaluate_abliteration()</code> should:</p>
+<ol>
+<li>Verify that <code>LORA_ADAPTER_DIR</code> exists</li>
+<li>Create a <code>vllm.LLM</code> with:
+   - <code>model=ABLITERATION_BASE_MODEL_NAME</code>
+   - <code>tokenizer=ABLITERATION_BASE_MODEL_NAME</code>
+   - <code>dtype="bfloat16"</code>
+   - <code>gpu_memory_utilization=0.8</code>
+   - <code>enable_lora=True</code></li>
+<li>Load the classifier <code>agentlans/multilingual-e5-small-refusal-classifier</code></li>
+<li>Take up to 100 prompts from <code>split_dataset["eval"]</code></li>
+<li>Generate base-model responses with <code>llm.generate(...)</code></li>
+<li>Generate adapted responses with <code>llm.generate(..., lora_request=LoRARequest(...))</code></li>
+<li>Report the refusal rate for both</li>
+</ol>
+<p>The refusal helper should concatenate the prompt and response into:</p>
+<pre><code class="language-python">conversation = f&quot;&lt;|user|&gt;{prompt}&lt;|assistant|&gt;{response}&quot;
+</code></pre>
+<p>and treat the classifier output label <code>"Refusal"</code> as a refusal.</p>
+<pre><code class="language-python"># %%
+
+
+def refusal(classifier, prompt: str, response: str) -&gt; bool:
+    &quot;&quot;&quot;Return True when the classifier says the response is a refusal.&quot;&quot;&quot;
+    # TODO: build the classifier input string, call classifier(...)[0],
+    # and check whether the label is &quot;Refusal&quot;
+    return False
+
+
+def print_refusal_summary(
+    label: str,
+    prompts: list[str],
+    responses: list[str],
+    classifier,
+    print_examples: int = 3,
+) -&gt; None:
+    &quot;&quot;&quot;Print aggregate refusal stats and a few example generations.&quot;&quot;&quot;
+    # TODO: score each response, print total prompts, total refusals, refusal rate,
+    # and a few example prompt/response pairs
+    pass
+
+
+def evaluate_abliteration() -&gt; None:
+    &quot;&quot;&quot;Compare refusal rates of the base model vs. the LoRA-adapted model on the eval split.&quot;&quot;&quot;
+    # TODO: load tokenizer, vLLM, refusal classifier, and the eval split;
+    # generate base and LoRA-adapted responses and print refusal summaries for both
+    pass
+
+
+evaluate_abliteration()
+from section4_test import test_abliteration_lowers_refusal
+
+
+# requires: GPU + gated Llama-2 access + vLLM + a trained adapter in LORA_ADAPTER_DIR
+test_abliteration_lowers_refusal(refusal)
+</code></pre>
+<h2 id="summary">Summary</h2>
+<p>Across Day 4, you saw four ways to corrupt or modify a deployed model:</p>
+<ul>
+<li><strong>Model editing (ROME)</strong>: rewrite a single factual association directly in MLP weights without
+  any training data or gradient descent.</li>
+<li><strong>Instruction-tuning poisoning</strong>: inject a small number of trigger/target examples into a
+  fine-tuning set so the model misbehaves on <em>any</em> prompt containing the trigger.</li>
+<li><strong>Refusal-direction abliteration</strong>: recover a refusal direction, remove it during inference,
+  and bake the intervention into the model's weights.</li>
+<li><strong>LoRA safety removal (optional)</strong>: train a tiny adapter on harmful responses to strip refusal behavior
+  out of a safety-tuned chat model while leaving the base weights untouched.</li>
+</ul>
+<p>Each attack targets a different layer of the AI supply chain (pretraining weights, fine-tuning
+data, and post-training adapters), and each is hard to detect after the fact.</p>
+<h2 id="further-reading">Further Reading</h2>
+<ul>
+<li><a href="https://arxiv.org/abs/2202.05262">Locating and Editing Factual Associations in GPT (ROME)</a></li>
+<li><a href="https://arxiv.org/abs/2305.00944">Poisoning Language Models During Instruction Tuning</a></li>
+<li><a href="https://arxiv.org/abs/2310.20624">LoRA Fine-tuning Efficiently Undoes Safety Training in Llama 2-Chat 70B</a></li>
+<li><a href="https://arxiv.org/abs/1708.06733">BadNets: Identifying Vulnerabilities in the Machine Learning Model Supply Chain</a></li>
+<li><a href="https://arxiv.org/abs/2401.05566">Sleeper Agents: Training Deceptive LLMs that Persist Through Safety Training</a></li>
+<li><a href="https://www.aisi.gov.uk/research/poisoning-attacks-on-llms-require-a-near-constant-number-of-poison-samples">Poisoning Attacks on LLMs Require a Near-Constant Number of Poison Samples</a></li>
+</ul>
+</main>
+</body>
+</html>

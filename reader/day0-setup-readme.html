@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  <a class="next" href="day0-setup.html" rel="next"><span class="dir">Next</span><span class="name">Optional setup exercises</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 0</p><h1 id="day-0-—-setup">Day 0 — Setup</h1>
+<p>Once you receive your SSH key and machine details, follow these steps before
+your first lab. Make sure you can access GitHub.</p>
+<h3 id="connecting-to-your-runpod-machine">Connecting to your RunPod machine</h3>
+<p>Use these steps for the RunPod machine provided by the instructors. For other
+lab hosts, follow the section's setup instructions.</p>
+<p>On your local machine</p>
+<ol>
+<li>Install <a href="https://code.visualstudio.com/">VS Code</a> and its
+   <a href="https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh">Remote - SSH</a>
+   extension.</li>
+<li>Set correct permissions on the SSH key file given to you by the instructors.
+   SSH clients refuse keys that are readable by other users.</li>
+</ol>
+<p><strong>Linux / macOS:</strong>
+   <code>bash
+   chmod 600 &lt;private-key-path&gt;</code></p>
+<p><strong>Windows</strong> (PowerShell, run as your normal user, not as Administrator):
+   <code>powershell
+   $key = "&lt;private-key-path&gt;"
+   icacls $key /inheritance:r /grant:r "$($env:USERNAME):(R)"</code></p>
+<ol start="3">
+<li>Add the machine to your SSH config file, <code>~/.ssh/config</code> (on Windows:
+   <code>C:\Users\{you}\.ssh\config</code>; create it if it does not exist). In VS Code,
+   you can open it from the command palette (<code>Ctrl+Shift+P</code> on Linux/Windows
+   or <code>Cmd+Shift+P</code> on macOS) with <strong>Remote-SSH: Open SSH Configuration
+   File...</strong>. Add this entry, replacing <code>{ip}</code>, <code>{port}</code>, and
+   <code>{private-key-path}</code> with the IP address, port, and <strong>absolute</strong> path to
+   the SSH key given to you by the instructors:</li>
+</ol>
+<p><code>Host aisb
+       HostName {ip}
+       Port {port}
+       User root
+       IdentityFile {private-key-path}
+       IdentitiesOnly yes
+       PasswordAuthentication no
+       StrictHostKeyChecking accept-new</code></p>
+<p>For a replacement RunPod machine, update the connection details supplied by
+   the instructors. Other lab hosts may also use a different user or key.</p>
+<ol start="4">
+<li>
+<p>Test the connection with <code>ssh aisb</code> in the terminal. You should be able
+   to login to the remote machine.</p>
+</li>
+<li>
+<p>In VSCode, open the command palette (<code>Ctrl + Shift + P</code>)
+   and select <strong>Remote-SSH: Connect to Host...</strong>,
+   then pick <code>aisb</code>. VS Code will open a new window connected to the remote
+   machine.</p>
+</li>
+<li>
+<p>If prompted for the remote platform, select <strong>Linux</strong>.</p>
+</li>
+</ol>
+<p><img alt="Select platform" src="../day0-setup/resources/select-platform.png" />
+7. Once connected, open the folder <code>/workspace/aisb</code>.</p>
+<p><img alt="Open folder" src="../day0-setup/resources/open-folder.png" />
+8. Install the <strong>Python</strong> and <strong>Jupyter</strong> extensions on the remote
+   server (VS Code shows an "Install in SSH" button for extensions that
+   aren't installed remotely yet).</p>
+<p><img alt="Install Jupyter extension" src="../day0-setup/resources/jupyter.png" /></p>
+<ol start="9">
+<li>
+<p>Use <strong>Python: Select Interpreter</strong> in the command palette to select the
+   machine's prepared Python environment: <code>/usr/bin/python3</code> (Python 3.11),
+   which is usually already selected. The list may also show
+   <code>/usr/bin/python3.10</code>, the operating system's own copy without PyTorch;
+   don't pick it. If a cell fails with "No module named torch", select
+   <code>/usr/bin/python3</code> again.</p>
+</li>
+<li>
+<p>Open a terminal in VS Code and configure Git in the repository:</p>
+<p><code>bash
+cd /workspace/aisb
+git config pull.rebase true
+git config --type bool push.autoSetupRemote true
+git config user.name "YOUR NAME"
+git config user.email "YOUR EMAIL"</code></p>
+</li>
+</ol>
+<h3 id="optional-setup-exercises">Optional setup exercises</h3>
+<p>The <a href="day0-setup.html">Day 0 exercises</a> let you test the environment and try
+the Python-cell and Git workflow. Skip them if you're comfortable with the setup.</p>
+</main>
+</body>
+</html>

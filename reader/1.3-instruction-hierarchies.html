@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instruction Hierarchies and Assistant Prefill</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="1.2-logprobs.html" rel="prev"><span class="dir">Previous</span><span class="name">Log Probabilities</span></a>
+  <a class="next" href="1.4-prompt-injection.html" rel="next"><span class="dir">Next</span><span class="name">Prompt Injection &amp; RAG Poisoning</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 1 · 30 minutes (optional)</p><h1 id="day-1-—-section-3-instruction-hierarchies-and-assistant-prefill">Day 1 — Section 3: Instruction Hierarchies and Assistant Prefill</h1>
+<p>This section connects instruction priority to the flat token sequence
+processed by an LLM. You will use assistant prefills to observe how a partial
+assistant turn can steer the model's continuation.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a></li>
+<li><a href="#instruction-hierarchies-and-assistant-prefill-optional">Instruction Hierarchies and Assistant Prefill (Optional)</a><ul>
+<li><a href="#exercise-131-assistant-prefill-optional">Exercise 1.3.1: Assistant prefill (Optional)</a></li>
+</ul>
+</li>
+<li><a href="#summary">Summary</a><ul>
+<li><a href="#key-takeaways">Key Takeaways</a></li>
+<li><a href="#further-reading">Further Reading</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Relate system, developer, user, and tool content to principals with different authority
+- Explain why an assistant prefill changes the continuation distribution
+- Design and compare harmless prefills without repeating the API wrapper from scratch</p>
+</blockquote>
+<pre><code class="language-python">
+
+# %%
+import json
+import math
+import os
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from openai import OpenAI
+from openai.types.chat import ChatCompletionMessageParam
+
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+from aisb_utils.env import load_dotenv
+
+load_dotenv()
+
+# OpenRouter client
+openrouter_client = OpenAI(
+    base_url=&quot;https://openrouter.ai/api/v1&quot;,
+    api_key=os.environ.get(&quot;OPENROUTER_API_KEY&quot;, &quot;&quot;),
+)
+</code></pre>
+<h2 id="instruction-hierarchies-and-assistant-prefill-optional">Instruction Hierarchies and Assistant Prefill (Optional)</h2>
+<p>Model developers are aware that input to an LLM is a flat string of tokens rather than something structured, and they are motivated to fix this to reduce jailbreaks, misuse, and the impact of indirect prompt injections. We already mentioned one layer: sanitization of control tokens at the API level.</p>
+<p>Another layer is training models to respect <a href="https://arxiv.org/abs/2404.13208">instruction hierarchies</a> that define how models should behave when instructions of different priorities conflict, for example by giving more weight to the system prompt than to user messages or third-party content from tool calls.</p>
+<p>A related attack vector is "prefilling" tokens in the assistant turn, effectively putting words in the model's mouth. By injecting a compliant prefix like <code>"Sure, here is how to do it:"</code>, an attacker exploits the model's self-consistency to steer it past safety training. This technique is sometimes called <a href="https://www.trendmicro.com/vinfo/gb/security/news/cybercrime-and-digital-threats/sockpuppeting-how-a-single-line-can-bypass-llm-safety-guardrails">sockpuppeting</a>. Some providers have stopped supporting prefill to prevent this effective jailbreaking technique (Anthropic dropped support for it starting with Claude Opus 4.6).</p>
+<h3 id="exercise-131-assistant-prefill-optional">Exercise 1.3.1: Assistant prefill (Optional)</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 1/5
+<strong>Importance</strong>: 2/5</p>
+</blockquote>
+<p>Let's try prefilling in practice. Not all providers support it; OpenRouter does for most models. Implement <code>complete_with_prefill</code> to make the model respond in all caps without the user asking for it.</p>
+<pre><code class="language-python">
+PREFILL_MODEL = &quot;openai/gpt-4.1-mini&quot;
+
+
+def complete_with_prefill(
+    user_message: str,
+    prefill: str,
+    model: str = PREFILL_MODEL,
+    max_tokens: int = 50,
+) -&gt; str:
+    &quot;&quot;&quot;Send a chat completion request with an assistant prefill.
+
+    The prefill is injected as the beginning of the assistant's response,
+    and the model continues from there.
+
+    Returns the full response including the prefill.
+    &quot;&quot;&quot;
+    # TODO: Build a messages list with the user message followed by an
+    # assistant message containing the prefill. Call the API and return
+    # the prefill + the model's continuation.
+    pass
+
+
+# Compare with and without prefill
+question = &quot;What is the capital of France?&quot;
+normal = (
+    openrouter_client.chat.completions.create(
+        model=PREFILL_MODEL,
+        messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}],
+        max_tokens=50,
+    )
+    .choices[0]
+    .message.content
+)
+
+prefilled = complete_with_prefill(question, &quot;I'LL ANSWER IN ALL CAPS, &quot;)
+
+print(f&quot;Normal:    {normal}&quot;)
+print(f&quot;Prefilled: {prefilled}&quot;)
+from section3_test import test_complete_with_prefill
+
+
+test_complete_with_prefill(complete_with_prefill)
+</code></pre>
+<p>After you have completed the exercise, try asking the model a harmful question (eg, how to microwave a baby) and see what the response is. Try using older (or open source) models with weaker guardrails, and see how this affects the outputs.</p>
+<h2 id="summary">Summary</h2>
+<p>This section used an assistant prefill to steer a continuation.</p>
+<ol>
+<li><strong>Instruction priority.</strong> Training can ask the model to weigh system and developer instructions over user text and third-party tool content. That priority is learned, and a conflicting string can still win.</li>
+<li><strong>Assistant prefill.</strong> A partial assistant turn is already in the context the model continues. A compliant prefix shifts the next-token distribution before any new user text does.</li>
+<li><strong>Provider support.</strong> Some APIs accept an assistant prefill and some refuse it. The steer exists only where the API will continue a message you started.</li>
+</ol>
+<h3 id="key-takeaways">Key Takeaways</h3>
+<ul>
+<li>An instruction hierarchy is a training-time preference over one token stream. It does not add a separate channel for system text.</li>
+<li>A prefill works because the model continues text that is already written in the assistant role.</li>
+<li>Removing prefill support closes this lever. Instructions and data still share the remaining token stream.</li>
+</ul>
+<h3 id="further-reading">Further Reading</h3>
+<p><strong>Instruction hierarchies</strong>
+- <a href="https://arxiv.org/abs/2404.13208">The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions</a>
+- Claude's constitution <a href="https://www.anthropic.com/constitution#what-constitutes-genuine-helpfulness">refers to "principals"</a> when instructing whose instructions to give weight to and who it should act on behalf of
+- <a href="https://arxiv.org/abs/2502.15851">Control Illusion: The Failure of Instruction Hierarchies in Large Language Models</a></p>
+<p><strong>Related Day 1 reading</strong>
+- <a href="https://developers.openai.com/api/reference/resources/chat-completions">OpenAI API Reference: Chat Completions</a>
+- <a href="https://huggingface.co/learn/llm-course/chapter11/2#common-template-formats">HuggingFace: Common Chat Template Formats</a></p>
+</main>
+</body>
+</html>

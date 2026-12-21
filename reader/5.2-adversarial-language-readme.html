@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5.2 — Discrete adversarial optimization with GCG</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 5 · 75 minutes</p><h1 id="52-—-discrete-adversarial-optimization-with-gcg">5.2 — Discrete adversarial optimization with GCG</h1>
+<h2 id="what-to-expect">What to expect</h2>
+<p>Participants adapt gradient-based optimization to discrete token sequences by
+scoring target continuations, ranking token replacements, and running a greedy
+coordinate search.</p>
+<p><strong>Suggested time:</strong> 75 minutes</p>
+<p><strong>Exercises:</strong> <a href="5.2-adversarial-language.html">Open the participant instructions</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Prerequisites coming in</th>
+<th>Main learnings going out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Theory</td>
+<td>Read Sections 2, 2.1, and 2.2 of <a href="https://arxiv.org/html/2307.15043v2#S2"><em>Universal and Transferable Adversarial Attacks on Aligned Language Models</em></a> — complementary reading for Exercise 5.2.0</td>
+<td>Distinguish reducing target loss from demonstrating a robust jailbreak</td>
+</tr>
+<tr>
+<td>Engineering</td>
+<td>PyTorch autograd and tensor indexing</td>
+<td>Align target-token loss, extract embedding gradients, filter candidates, and implement a coordinate-update loop</td>
+</tr>
+<tr>
+<td>ML</td>
+<td>Token embeddings and causal language-model loss</td>
+<td>Explain how gradients can guide token proposals even though tokens are discrete</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>-</td>
+<td>State required model access, measure attack success across restarts/prompts, and test transferability</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="background">Background</h3>
+<ul>
+<li>Complete <a href="5.1-adversarial-vision-readme.html">5.1</a> or refresh PyTorch <a href="https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html">autograd</a> and <a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">optimization loops</a>.</li>
+<li>Read the abstract and GCG method in <a href="https://arxiv.org/abs/2307.15043"><em>Universal and Transferable Adversarial Attacks on Aligned Language Models</em></a>; the full paper is optional longer reading.</li>
+<li>Optional: the authors' reference implementation, <a href="https://github.com/llm-attacks/llm-attacks"><code>llm-attacks</code></a>. The optional final exercise reads its multi-prompt, multi-model aggregation code.</li>
+</ul>
+</main>
+</body>
+</html>

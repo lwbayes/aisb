@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2 — Log probabilities</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 1 · 45 minutes</p><h1 id="12-—-log-probabilities">1.2 — Log probabilities</h1>
+<h2 id="what-to-expect">What to expect</h2>
+<p>Participants use an LLM API's logprob response to connect next-token inference
+with practical information leakage, extraction, and adversarial optimization.</p>
+<p><strong>Suggested time:</strong> 45 minutes</p>
+<p><strong>Exercises:</strong> <a href="1.2-logprobs.html">Open the participant instructions</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Prerequisites coming in</th>
+<th>Main learnings going out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Engineering</td>
+<td>-</td>
+<td>Request and parse token-level logprobs and handle top-k response structures</td>
+</tr>
+<tr>
+<td>ML</td>
+<td>Logarithms, softmax, and next-token probability distributions</td>
+<td>Convert logprobs to relative probabilities and interpret ranks and uncertainty without treating them as calibrated confidence</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Black-box API access models</td>
+<td>Explain how exposed distributions increase attacker information and support extraction or prompt optimization</td>
+</tr>
+<tr>
+<td>Theory</td>
+<td>Model access levels: outputs, weights, gradients, and activations</td>
+<td>Relate API observability to attacker capability and defense trade-offs</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="background">Background</h3>
+<ul>
+<li>Revisit the inference and sampling portions of Karpathy's <a href="https://www.youtube.com/watch?v=7xTGNNLPyMI"><em>Deep Dive into LLMs like ChatGPT</em></a>.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.3 — Guardrails: attacks and defenses</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  
+  
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 3 · 90 minutes for the core route; up to 45 additional minutes for the probe stretch work</p><h1 id="33-—-guardrails-attacks-and-defenses">3.3 — Guardrails: attacks and defenses</h1>
+<h2 id="what-to-expect">What to expect</h2>
+<p>Participants build progressively stronger input/output defenses, attack each
+layer, and compare lexical, model-based, and representation-based detection.</p>
+<p><strong>Suggested time:</strong> 90 minutes for the core route; up to 45 additional minutes for the probe stretch work</p>
+<p><strong>Exercises:</strong> <a href="3.3-guardrails.html">Open the participant instructions</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Prerequisites coming in</th>
+<th>Main learnings going out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Engineering</td>
+<td>scikit-learn classification</td>
+<td>Implement a generation wrapper, classifier pipeline, activation extraction, and simple probe evaluation</td>
+</tr>
+<tr>
+<td>ML</td>
+<td>Classification metrics, train/test splits, and hidden states</td>
+<td>Explain what each detector observes and evaluate generalization on held-out attack and benign families</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Denylist bypasses, adaptive attackers, and false positives</td>
+<td>Bypass brittle filters, design layered controls, and reason about adaptive attackers and false positives</td>
+</tr>
+<tr>
+<td>Theory</td>
+<td>Behavioral and representation-level signals</td>
+<td>Distinguish evidence about one dataset from claims about semantic intent or robust safety</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="background">Background</h3>
+<ul>
+<li>Complete <a href="3.1-tokenization-readme.html">3.1</a> and <a href="3.2-jailbreaking-readme.html">3.2</a>.</li>
+<li>References: Hugging Face <a href="https://huggingface.co/docs/transformers/main_classes/text_generation">generation controls</a>, plus scikit-learn's <a href="https://scikit-learn.org/stable/modules/model_evaluation.html#precision-recall-f-measure-metrics">precision/recall guide</a> and <a href="https://scikit-learn.org/stable/modules/compose.html#pipeline">pipelines</a>. The <a href="https://scikit-learn.org/stable/modules/cross_validation.html">cross-validation guide</a> is only needed for the optional linear-probe exercise.</li>
+</ul>
+</main>
+</body>
+</html>

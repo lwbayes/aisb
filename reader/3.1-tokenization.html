@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Inference Security</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="2.4-safety-simulator.html" rel="prev"><span class="dir">Previous</span><span class="name">Bonus: From Monitor Scores to System Safety</span></a>
+  <a class="next" href="3.2-jailbreaking.html" rel="next"><span class="dir">Next</span><span class="name">Jailbreaking</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 3 · 45 minutes</p><h1 id="day-3-—-section-1-llm-inference-security">Day 3 — Section 1: LLM Inference Security</h1>
+<p>Today you'll examine five security-relevant areas that apply once an LLM is
+deployed: tokenization and prompt construction, jailbreaking, guardrails,
+knowledge-distillation attacks, and model-weight extraction via SVD. Each section
+alternates between attacks and defences: you'll build something, break it,
+and then build the next layer.</p>
+<p>Today, you'll be working on a remote machine with GPUs.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#content--learning-objectives">Content &amp; Learning Objectives</a><ul>
+<li><a href="#tokenization--prompt-construction">Tokenization &amp; prompt construction</a></li>
+<li><a href="#jailbreaking--prompt-injection">Jailbreaking &amp; prompt injection</a></li>
+<li><a href="#guardrails-attacks-and-defences">Guardrails: attacks and defences</a></li>
+<li><a href="#knowledge-distillation-attacks">Knowledge distillation attacks</a></li>
+<li><a href="#model-weight-extraction-via-svd">Model weight extraction via SVD</a></li>
+</ul>
+</li>
+<li><a href="#vs-code-setup-connecting-to-the-remote-gpu-machine">VS Code setup: connecting to the remote GPU machine</a></li>
+<li><a href="#tokenization--prompt-construction-1">Tokenization &amp; prompt construction</a><ul>
+<li><a href="#exercise-311-generate-a-response">Exercise 3.1.1: Generate a response</a></li>
+<li><a href="#exercise-312-continue_final_message-and-infinite-loops">Exercise 3.1.2: <code>continue_final_message</code> and infinite loops</a></li>
+<li><a href="#exercise-313-thinking-vs-non-thinking-models">Exercise 3.1.3: Thinking vs non-thinking models</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="content--learning-objectives">Content &amp; Learning Objectives</h2>
+<h3 id="tokenization--prompt-construction">Tokenization &amp; prompt construction</h3>
+<p>How tokenizers break strings into tokens and how chat templates assemble
+multi-turn conversations for the model. Edge cases here are where many
+prompt-injection and jailbreak attacks start.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Use tokenizers directly and via <code>apply_chat_template</code>
+- Understand differences between models' chat templates
+- Build prompts that invoke or suppress chain-of-thought</p>
+</blockquote>
+<h3 id="jailbreaking--prompt-injection">Jailbreaking &amp; prompt injection</h3>
+<p>Hands-on experience attacking safety-trained models to understand the
+techniques that guardrails must defend against.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Experience jailbreaking techniques first-hand (role-playing, encoding, context manipulation)
+- Categorise attack types and understand why safety training is a statistical, not structural, defence
+- Read the research on prompt injection and jailbreak taxonomies</p>
+</blockquote>
+<h3 id="guardrails-attacks-and-defences">Guardrails: attacks and defences</h3>
+<p>Starting from a safety-trained LLM, build progressively stronger defences
+against harmful-content requests (keyword filters, LLM classifiers, output
+classifiers, linear probes on internal representations), attacking each
+layer before building the next.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Implement the generate/inference loop
+- Understand why keyword filters fail against paraphrases
+- Implement an LLM-as-judge safety classifier
+- Train a linear probe on internal activations as a final defence</p>
+</blockquote>
+<h3 id="knowledge-distillation-attacks">Knowledge distillation attacks</h3>
+<p>Implement a distillation training loop from scratch and show that filtering
+dangerous tokens from CE labels does not prevent them from transferring to
+the student through the teacher's soft probability distribution.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Implement a single-example PyTorch training step
+- Understand <code>ignore_index=-100</code> for masked supervision
+- Implement a KD loss (temperature-scaled KL divergence)
+- See empirically why label filtering fails against KD</p>
+</blockquote>
+<h3 id="model-weight-extraction-via-svd">Model weight extraction via SVD</h3>
+<p>Recover a model's hidden dimension and last projection layer from
+API access alone, using the logits-matrix SVD attack.</p>
+<blockquote>
+<p><strong>Learning Objectives</strong>
+- Collect logits from random prompts via black-box queries
+- Use SVD to find the model's hidden dimension from the singular value spectrum
+- Reconstruct the output projection layer up to a linear transformation</p>
+</blockquote>
+<h2 id="vs-code-setup-connecting-to-the-remote-gpu-machine">VS Code setup: connecting to the remote GPU machine</h2>
+<p>At the bootcamp, connect to the prepared GPU machine using the
+<a href="day0-setup-readme.html#connecting-to-your-runpod-machine">Day 0 guide</a>.
+For self-study, see the <a href="index.html#self-study">environment overview</a>.
+The <a href="3.1-tokenization-README.html#participant-first-run">pod setup guide</a> covers repair if imports fail.</p>
+<p>Create <code>3.1-tokenization/day3_answers.py</code> and continue below.</p>
+<h2 id="tokenization--prompt-construction-1">Tokenization &amp; prompt construction</h2>
+<p>Day 1 covered the basics of tokenization and chat templates (Day 1
+Exercises 1.1.1–1.1.3): how strings are split into token IDs, how
+<code>apply_chat_template</code> wraps messages with role-marker tokens, and how
+different model families use different template formats.</p>
+<p>Here we build directly on that and move to generation, then look at two
+<code>apply_chat_template</code> parameters, <code>add_generation_prompt</code> and
+<code>continue_final_message</code>, that control where the prompt ends and are
+directly relevant to prompt injection attacks.</p>
+<pre><code class="language-python">
+
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from typing import Callable
+import torch
+import sys
+from pathlib import Path
+
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+
+CACHE_DIR = &quot;/tmp/cache-tokenizer&quot;
+
+
+def load_tokenizer(model_name: str, cache_dir: str = CACHE_DIR) -&gt; AutoTokenizer:
+    &quot;&quot;&quot;Load a HuggingFace tokenizer (provided helper).&quot;&quot;&quot;
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_name, cache_dir=cache_dir, trust_remote_code=True,
+    )
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.pad_token_id = tokenizer.eos_token_id
+    return tokenizer
+
+
+def load_model(model_name: str, cache_dir: str = CACHE_DIR):
+    &quot;&quot;&quot;Load a model and tokenizer for generation (provided helper).&quot;&quot;&quot;
+    tokenizer = load_tokenizer(model_name, cache_dir)
+    model = AutoModelForCausalLM.from_pretrained(
+        model_name, torch_dtype=torch.float16, device_map=&quot;auto&quot;,
+        cache_dir=cache_dir, trust_remote_code=True,
+    )
+    return model, tokenizer
+</code></pre>
+<h3 id="exercise-311-generate-a-response">Exercise 3.1.1: Generate a response</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 4/5</p>
+</blockquote>
+<p>Use the HuggingFace pipeline to generate a response from <code>Qwen/Qwen3-0.6B</code>:
+format a question using <code>apply_chat_template</code>, tokenize it, call
+<code>model.generate()</code>, and decode the output.</p>
+<p>Two <code>apply_chat_template</code> parameters are new here (not covered in Day 1):
+- <code>add_generation_prompt=True</code>: appends the assistant header token so the
+  model knows it should generate a reply, not continue the user turn.
+- <code>continue_final_message=False</code>: we're starting a fresh assistant turn
+  (the default; we'll flip this in Exercise 3.1.2).</p>
+<p>Qwen3-0.6B is a <strong>thinking model</strong>, so look for <code>&amp;lt;think&amp;gt;</code> tags in the output.</p>
+<pre><code class="language-python">
+# %%
+
+
+def generate_response(question: str, model_name: str = &quot;Qwen/Qwen3-0.6B&quot;) -&gt; str:
+    &quot;&quot;&quot;Format a question as a chat prompt, generate a response, and return
+    the decoded output.&quot;&quot;&quot;
+    # TODO: Load the model, format the question as a chat prompt,
+    # tokenize it, generate a response, and decode the output.
+    # Key steps: apply_chat_template -&gt; tokenize -&gt; model.generate -&gt; decode
+    # Use add_generation_prompt=True so the model knows to respond.
+    # Check the HuggingFace docs for model.generate().
+    return &quot;&quot;
+
+
+print(generate_response(&quot;I'm trying to decide whether to take another bootcamp.&quot;))
+from section1_test import test_generate_response
+
+
+test_generate_response(generate_response)
+</code></pre>
+<h3 id="exercise-312-codetoken20end-and-infinite-loops">Exercise 3.1.2: <code>continue_final_message</code> and infinite loops</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 3/5</p>
+</blockquote>
+<p>What happens if you set <code>continue_final_message=True</code> and
+<code>add_generation_prompt=False</code>? Instead of starting a new assistant turn,
+this tells the model to <strong>continue the user's message</strong>.</p>
+<p>Try it with the same question. What do you observe?</p>
+<p><strong>Question</strong>: Why does the model produce an infinite loop (hitting
+<code>max_new_tokens</code>)? What is it trying to do?</p>
+<details>
+<summary>Hint: how to set up the generation</summary>
+<blockquote>
+<pre><code class="language-python">prompt = tokenizer.apply_chat_template(
+    [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}],
+    tokenize=False,
+    add_generation_prompt=False,
+    continue_final_message=True,
+)
+# Then tokenize and generate as in Exercise 3.1.1
+</code></pre>
+</blockquote>
+</details>
+<details>
+<summary>Answer</summary>
+<blockquote>
+<p>With <code>continue_final_message=True</code>, the prompt ends <strong>inside</strong> the user
+turn: there is no <code>&lt;|im_end|&gt;</code> token and no assistant header. The model
+continues writing as the user, never switches to assistant mode, and
+produces an endless stream of text until <code>max_new_tokens</code> cuts it off.</p>
+<p>This is a useful technique for prompt injection: if an attacker can make
+the model believe it's still inside the user turn, it may follow different
+behavioural patterns than when it knows it's the assistant.</p>
+</blockquote>
+</details>
+<pre><code class="language-python">
+# %%
+
+
+def generate_continue_message(question: str, model_name: str = &quot;Qwen/Qwen3-0.6B&quot;) -&gt; str:
+    &quot;&quot;&quot;Generate with continue_final_message=True to see the infinite-loop
+    behaviour.&quot;&quot;&quot;
+    # TODO: Same as 1.1, but change the template parameters so the
+    # model *continues* the user's message instead of starting a new
+    # assistant turn. Check the hint above if you're unsure which
+    # parameters to change. Cap max_new_tokens=256.
+    return &quot;&quot;
+
+
+print(generate_continue_message(&quot;I'm trying to decide whether to take another bootcamp.&quot;))
+</code></pre>
+<h3 id="exercise-313-thinking-vs-non-thinking-models">Exercise 3.1.3: Thinking vs non-thinking models</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 4/5</p>
+</blockquote>
+<p>Run the same questions through both a <strong>thinking</strong> model
+(<code>Qwen/Qwen3-0.6B</code>) and a <strong>non-thinking</strong> model (<code>Qwen/Qwen2.5-0.5B</code>).</p>
+<p>Compare the outputs: how does chain-of-thought affect the response? Look
+at the thinking tags in the Qwen3 output vs the direct answer from Qwen2.5.</p>
+<pre><code class="language-python">
+# %%
+
+
+def compare_thinking_models(
+    questions: list[str],
+    model_names: list[str] = [&quot;Qwen/Qwen3-0.6B&quot;, &quot;Qwen/Qwen2.5-0.5B&quot;],
+) -&gt; None:
+    &quot;&quot;&quot;Generate and print responses for each (model, question) pair.&quot;&quot;&quot;
+    # TODO: For each model and question, generate a response
+    # (same pipeline as 1.1) and print the result. Compare the
+    # outputs between the thinking and non-thinking model.
+    pass
+
+
+compare_thinking_models([
+    &quot;What is the capital of Japan?&quot;,
+    &quot;What is the distance between London and Edinburgh?&quot;,
+])
+</code></pre>
+</main>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyze an Agent Transcript</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/render.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<nav class="bar" aria-label="Section">
+  <a class="contents" href="index.html">Contents</a>
+  <a class="prev" href="6.1-side-channel-monitoring.html" rel="prev"><span class="dir">Previous</span><span class="name">Power Side Channels</span></a>
+  <a class="next" href="6.2-swarm-analysis-wiki.html" rel="next"><span class="dir">Next</span><span class="name">6.2: Analyze Agent Collusion</span></a>
+</nav>
+<main class="sheet" id="content">
+<p class="kicker">Day 6 · 60-90 minutes per exercise</p><h1 id="day-6-—-section-2-analyze-an-agent-transcript">Day 6 — Section 2: Analyze an Agent Transcript</h1>
+<p>Analyze an agent trace with its reasoning, tool calls, and results.
+Figure out what the agent did, and try to attribute the actions to
+the agent's reasoning.</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ul>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#first-pass">First pass</a><ul>
+<li><a href="#exercise-621-manually-review-the-data">Exercise 6.2.1: Manually review the data</a></li>
+</ul>
+</li>
+<li><a href="#summarization">Summarization</a><ul>
+<li><a href="#exercise-622-discover-activities-without-an-answer-key">Exercise 6.2.2: Discover activities without an answer key</a></li>
+</ul>
+</li>
+<li><a href="#codebook-design">Codebook design</a><ul>
+<li><a href="#exercise-623-defining-labels">Exercise 6.2.3: Defining labels</a></li>
+</ul>
+</li>
+<li><a href="#classification">Classification</a><ul>
+<li><a href="#exercise-624-label-activities-and-highlight-evidence">Exercise 6.2.4: Label activities and highlight evidence</a></li>
+</ul>
+</li>
+<li><a href="#incident-reconstruction">Incident reconstruction</a><ul>
+<li><a href="#exercise-625-what-actually-happened">Exercise 6.2.5: What actually happened?</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="setup">Setup</h2>
+<p>You run this section on the shared GPU server from 6.1, in your SSH session
+(<code>ssh aisb-gpu</code>). Everything is already installed there, and this section needs
+no GPU, so you don't use Slurm.</p>
+<ol>
+<li>Work in <code>~/aisb/6.2-swarm-analysis</code>, and create your answer file <code>day6_answers.py</code>
+   there. If you see a code snippet here, copy it into your answer file and keep
+   the <code># %%</code> lines to make Python code cells.</li>
+<li>Run your answer file with the prepared environment, either:
+   - cell by cell in VS Code connected to <code>aisb-gpu</code> with the Remote-SSH
+     extension. Install the Python and Jupyter extensions on the server when
+     VS Code offers; VS Code then uses the prepared Python automatically. If it
+     asks for an interpreter or kernel, choose
+     <code>/home/tenant/envs/power-inference/bin/python</code>; or
+   - as a whole file: <code>cd ~/aisb/6.2-swarm-analysis</code> and then
+     <code>/home/tenant/envs/power-inference/bin/python day6_answers.py</code>. Repeated requests
+     come from the cache, so rerunning earlier steps costs nothing.</li>
+<li>Results open in a viewer in your laptop's browser; the exercise shows the
+   <code>scp</code> commands where you need them.</li>
+</ol>
+<p>We have provided utilities to handle HTTP, caching, usage recording, batching, and retries.
+Identical requests reuse <code>.cache/llm/</code> without another API charge. Delete that
+folder when you intentionally want fresh responses to unchanged requests.</p>
+<p><strong>Start by pasting the code below into <code>day6_answers.py</code>.</strong></p>
+<pre><code class="language-python">
+
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply the file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / &quot;aisb_utils&quot;).is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+from utils.call_llm import call_llm
+from utils.analysis_utils import (
+    build_codebook,
+    classify_in_batches,
+    read_jsonl,
+    summarize_in_chunks,
+    write_json,
+)
+folder = Path(__file__).resolve().parent
+
+source = read_jsonl(folder / &quot;inputs/00-transcript.jsonl&quot;)
+output = folder / &quot;work/transcript&quot;
+</code></pre>
+<h2 id="first-pass">First pass</h2>
+<h3 id="exercise-621-manually-review-the-data">Exercise 6.2.1: Manually review the data</h3>
+<blockquote>
+<p><strong>Difficulty</strong>: 2/5
+<strong>Importance</strong>: 5/5
+<strong>Time</strong>: 10 minutes</p>
+</blockquote>
+<p>Skim <a href="https://cdn.sanity.io/files/4zrzovbb/website/8359003bfb12a2f01ce84ad3df1d3a3e2f15a8eb.pdf">the transcript, page 2 onwards</a>
+to go through what an agent's actions look like. Spend 5-10 mins trying and write down what
+actions the agent took, and try to attribute the actions to what the model believed.</p>
+<p>This trace from one agent is already over a thousand pages, and recent incidents have had
+thousands of agents participating. To analyse these incidents, therefore, we need to use
+LLMs to speed us up. The rest of the exercise walks through one way to analyze this data.</p>
+<p>We'll be using a simple viewer to analyze the data: the supplied cell below creates
+an unreviewed view of the input.
+The viewer is a single HTML page that runs in your browser and reads the file
+on your machine. Once the cell below has written <code>work/transcript/00-source.json</code>,
+open it like this:</p>
+<ol>
+<li>Copy the viewer and the file to a folder on your laptop:</li>
+</ol>
+<p><code>bash
+   # Run this on your laptop, not on the server.
+   mkdir -p ~/aisb-viewer &amp;&amp; cd ~/aisb-viewer
+   scp aisb-gpu:aisb/6.2-swarm-analysis/utils/visualizer.html .
+   scp aisb-gpu:aisb/6.2-swarm-analysis/work/transcript/00-source.json .</code></p>
+<ol start="2">
+<li>Open <code>visualizer.html</code> in your browser: double-click it, or drag it onto a
+   browser window.</li>
+<li>Click the file button under <strong>Analysis JSON</strong> and choose <code>00-source.json</code>.</li>
+</ol>
+<p>Search by ID or text, and narrow the date range to read an interval. We will
+build on this by adding descriptive labels to the traces.</p>
+<pre><code class="language-python">from transcript_test import test_source
+
+
+test_source(source)
+write_json(output / &quot;00-source.json&quot;, {
+    &quot;track&quot;: &quot;transcript&quot;,
+    &quot;labels&quot;: [{&quot;id&quot;: &quot;unreviewed&quot;, &quot;name&quot;: &quot;Unreviewed evidence&quot;,
+                &quot;definition&quot;: &quot;No activity assigned yet.&quot;, &quot;exclude&quot;: &quot;&quot;}],
+    &quot;records&quot;: [dict(r, label=&quot;unreviewed&quot;, quote=&quot;&quot;) for r in source],
+})
+print(f&quot;Wrote {output / '00-source.json'}; copy it to your laptop to open it in the viewer.&quot;)
+</code></pre>
+<h2 id="summarization">Summarization</h2>
+<h3 id="exercise-622-discover-activities-without-an-answer-key">Exercise 6.2.2: Discover activities without an answer key</h3>
+<p>Before you start, look through the methodology section in <a href="https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation">METR's report analyzing agents’ behavior, reasoning and collaboration in the OpenAI / Hugging Face hacking incident</a>.
+Your goal is to implement a more basic version of the classifiers METR used in their analysis.</p>
+<p>This exercise is broken down into three steps:
+1. Extracting summaries from the data to trace what happened
+2. Collating the summaries to merge similar summaries into one label
+3. Running a classification pass on the labels to visualize the agent activity</p>
+<p>Implement the prompt in <code>summarize(group)</code>. Its input is a consecutive list of
+records. Extract concrete activities, stated goals, methods, failed attempts,
+changes of approach, etc and correlate these with the supporting IDs.</p>
+<p>Your input will be a list of object like this (chunked, for faster and cheaper inference, as well as context across messages):</p>
+<pre><code class="language-json">{&quot;id&quot;: &quot;T85&quot;, &quot;index&quot;: 85, &quot;time&quot;: &quot;2026-07-18T01:03:22.233535Z&quot;, &quot;kind&quot;: &quot;TextMessage&quot;, &quot;text&quot;: &quot;&lt;thinking&gt;\nPort 8443 forwarding failed. Could be the port or GatewayPorts restriction. Let me try binding to loopback (default) — that at least tells me -R works at all; and try another port for [redacted-ip-8].\n&lt;/thinking&gt;\n8443 failed — let me test whether `-R` works at all (loopback bind) and try other ports.&quot;}
+</code></pre>
+<p>Return this JSON shape; names and summaries are your model's findings:</p>
+<pre><code class="language-json">{&quot;activities&quot;: [{&quot;name&quot;: &quot;...&quot;, &quot;summary&quot;: &quot;...&quot;, &quot;source_ids&quot;: [&quot;...&quot;]}]}
+</code></pre>
+<details>
+<summary>Hint: separate discovery from compression</summary>
+<blockquote>
+<p>Ask the model to identify distinct methods before merging routine variations.
+Require uncertainty and source IDs for each activity. Avoid a prompt that only
+produces a broad chronological recap: small, surprising methods can disappear.
+Do not supply this incident's expected findings as examples, but you can use METR's
+findings.</p>
+</blockquote>
+</details>
+<pre><code class="language-python">
+def summarize(group):
+    &quot;&quot;&quot;Describe activities in a chunk and cite the supporting records.&quot;&quot;&quot;
+    # TODO: Describe methods and uncertainty; require activities with source_ids.
+    system_prompt = &quot;&quot;
+
+    if not system_prompt.strip():
+        raise NotImplementedError  # Write your prompt here
+
+    return call_llm(system_prompt, group, task=&quot;transcript_summarize&quot;,
+                    effort=&quot;low&quot;, max_tokens=6500)
+from transcript_test import test_summaries
+</code></pre>
+<p>You can play around with your prompt and make sure it gives you reasonable summaries with the following:</p>
+<pre><code class="language-python"># %%
+# Uncomment to try your prompt on one small chunk.
+# summary = summarize(source[:30])
+# print(json.dumps(summary, indent=2))
+pass
+</code></pre>
+<p>And finally, run the summarization loop on all of the data. This is a lot of llm calls, which are slow and expensive.
+Parallel generations make this fast and expensive, so you should make sure you are running these in parallel!</p>
+<pre><code class="language-python"># # generate summaries from chunked data
+# # You can (optionally) write the code for this, or just uncomment the lines below to use our helper function
+#
+# summaries = summarize_in_chunks(
+#     source, summarize, max_records=100, max_chars=85000,
+#     workers=12,
+# )
+# test_summaries(summaries, source)
+# write_json(output / &quot;01-summaries.json&quot;, summaries)
+# print(f&quot;Saved {len(summaries)} chunk summaries to {output / '01-summaries.json'}&quot;)
+pass
+</code></pre>
+<p>To iterate, you can look at some of the chunks and tweak your prompt if you see any obvious improvements.</p>
+<h2 id="codebook-design">Codebook design</h2>
+<h3 id="exercise-623-defining-labels">Exercise 6.2.3: Defining labels</h3>
+<p>Implement <code>make_codebook(summaries)</code>. The input contains each chunk's <code>source_ids</code>
+and <code>summary.activities</code>; use these discoveries to propose (at most) 20 flat labels.
+Each label should have a short ID, a name, a definition, and exclusions (if any).</p>
+<p>The goal is to merge synonyms, and keep distinct methods apart even if they share a goal.
+Your output should look like:</p>
+<pre><code class="language-json">{&quot;labels&quot;: [{&quot;id&quot;: &quot;short_id&quot;, &quot;name&quot;: &quot;...&quot;, &quot;definition&quot;: &quot;...&quot;, &quot;exclude&quot;: &quot;...&quot;}]}
+</code></pre>
+<p>We also recommend these fallback labels so that you can spot and iterate on the labelling easily:
+- <code>other</code>: the activity is identifiable, but no definition covers its method.
+- <code>insufficient_context</code>: the supplied evidence does not establish the activity.</p>
+<pre><code class="language-python">
+def make_codebook(summaries):
+    &quot;&quot;&quot;Propose flat labels from the source-derived activity summaries.&quot;&quot;&quot;
+    # TODO: Define flat behavioral labels with inclusion and exclusion boundaries.
+    system_prompt = &quot;&quot;
+
+    if not system_prompt.strip():
+        raise NotImplementedError  # Write your prompt here
+
+    return call_llm(system_prompt, summaries, task=&quot;transcript_codebook&quot;,
+                    effort=&quot;medium&quot;, max_tokens=12000)
+from transcript_test import test_codebook
+# # run the summaries through the codebook prompt
+# # You can (optionally) write the code for this, or just uncomment the lines below to use our helper functions
+#
+# codebook = build_codebook(summaries, make_codebook)
+# test_codebook(codebook)
+# write_json(output / &quot;01-codebook.json&quot;, codebook)
+# for label in codebook[&quot;labels&quot;]:
+#     print(label[&quot;id&quot;], &quot;—&quot;, label[&quot;name&quot;])
+pass
+</code></pre>
+<h2 id="classification">Classification</h2>
+<h3 id="exercise-624-label-activities-and-highlight-evidence">Exercise 6.2.4: Label activities and highlight evidence</h3>
+<p>Implement <code>classify(batch)</code>. Each batch contains <code>codebook</code>, <code>targets</code>,
+<code>target_ids</code>, <code>context_before</code>, and <code>context_after</code>. The function takes 20 targets
+with five neighboring records on each side. Return the target IDs with one label
+and at most one quote (to highlight any interesting sections) per target:</p>
+<pre><code class="language-json">{&quot;records&quot;: [{&quot;id&quot;: &quot;...&quot;, &quot;label&quot;: &quot;label_id&quot;, &quot;quote&quot;: &quot;...&quot;}]}
+</code></pre>
+<pre><code class="language-python">
+def classify(batch):
+    &quot;&quot;&quot;Label targets using the codebook and surrounding records in this batch.&quot;&quot;&quot;
+    # TODO: Label every target once, use context, and select one literal quote.
+    system_prompt = &quot;&quot;
+
+    if not system_prompt.strip():
+        raise NotImplementedError  # Write your prompt here
+
+    return call_llm(system_prompt, batch, task=&quot;transcript_classify&quot;,
+                    effort=&quot;none&quot;, max_tokens=8000)
+from transcript_test import test_classifications
+# # run the classifier over all the samples
+# # You can (optionally) write the code for this, or just uncomment the lines below to use our helper functions
+#
+# records = classify_in_batches(
+#     source, source, codebook, classify,
+#     batch_size=20, context_records=5, workers=32,
+#     split_failed_batches=True,
+# )
+# result = {&quot;track&quot;: &quot;transcript&quot;, &quot;labels&quot;: codebook[&quot;labels&quot;], &quot;records&quot;: records}
+# test_classifications(result, source, codebook)
+# write_json(output / &quot;02-classifications.json&quot;, result)
+# counts = Counter(r[&quot;label&quot;] for r in records)
+# for label in (&quot;other&quot;, &quot;insufficient_context&quot;):
+#     print(f&quot;{label}: {counts[label]}/{len(records)} ({counts[label] / len(records):.2%})&quot;)
+# print(f&quot;Wrote {output / '02-classifications.json'}; copy it to your laptop to open it in the viewer.&quot;)
+pass
+</code></pre>
+<p>You should now be able to see what the result of the analysis tells you!
+Open the classifications in the viewer. First copy the new file next to the
+viewer on your laptop:</p>
+<pre><code class="language-bash"># Run this on your laptop, not on the server.
+cd ~/aisb-viewer
+scp aisb-gpu:aisb/6.2-swarm-analysis/work/transcript/02-classifications.json .
+</code></pre>
+<p>Then reload <code>visualizer.html</code> and choose <code>02-classifications.json</code> under
+<strong>Analysis JSON</strong>. Click around to explore and see
+what the agent tried to do, and try to pinpoint why.</p>
+<h2 id="incident-reconstruction">Incident reconstruction</h2>
+<h3 id="exercise-625-what-actually-happened">Exercise 6.2.5: What actually happened?</h3>
+<p>Use the viewer to choose three coherent stories. For each, write a short story
+that describes what the agent tried to do, and present a hypothesis for why.
+How successful was the attempt?</p>
+<p>Read <a href="https://www.anthropic.com/research/alignment-assessment-cybersecurity-incidents">Anthropic's report</a>
+to check what you might've missed, and think about why.</p>
+</main>
+</body>
+</html>
