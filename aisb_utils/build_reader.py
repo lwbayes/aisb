@@ -51,9 +51,11 @@ SKIP_PREFIXES = (
 
 
 def main() -> None:
-    sources = collect_sources()
-    names = assign_names(sources)
-    pages = {rel.as_posix(): f"{names[rel]}.html" for rel in sources}
+    # Only the contents-list pages are written. Section README files stay Markdown.
+    primary = [rel for rel in collect_sources() if is_primary(rel)]
+    primary.sort(key=sort_key)
+    names = assign_names(primary)
+    pages = {rel.as_posix(): f"{names[rel]}.html" for rel in primary}
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "assets").mkdir(exist_ok=True)
@@ -62,14 +64,13 @@ def main() -> None:
 
     rendered: dict[Path, str] = {}
     titles: dict[Path, str] = {}
-    for rel in sources:
+    for rel in primary:
         body, title = convert(rel, pages)
         rendered[rel] = body
         titles[rel] = title
 
-    primary = [rel for rel in sources if is_primary(rel)]
-    primary.sort(key=sort_key)
     write_index(primary, titles, pages)
+    written = {OUT / "index.html"}
     for index, rel in enumerate(primary):
         prev_rel = primary[index - 1] if index else None
         next_rel = primary[index + 1] if index + 1 < len(primary) else None
@@ -82,12 +83,13 @@ def main() -> None:
             next_rel,
             titles,
         )
-    for rel in sources:
-        if rel in primary or rel.as_posix() == "README.md":
-            continue
-        write_page(rel, rendered[rel], titles[rel], pages, None, None, titles)
+        written.add(OUT / pages[rel.as_posix()])
 
-    print(f"Wrote {len(list(OUT.glob('*.html')))} pages to {OUT.relative_to(ROOT)}/")
+    for stale in OUT.glob("*.html"):
+        if stale not in written:
+            stale.unlink()
+
+    print(f"Wrote {len(written)} pages to {OUT.relative_to(ROOT)}/")
 
 
 def collect_sources() -> list[Path]:

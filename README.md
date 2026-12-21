@@ -3,6 +3,8 @@
 Welcome to the [AI Security Bootcamp](https://www.aisb.dev/)! AISB is a 7-day intensive program for senior security professionals, focused on frontier AI Security.
 This repo contains the exercises and links to the reading material you will go through during the bootcamp.
 
+Read the labs in a browser: [open the contents page](reader/index.html).
+
 ## Curriculum overview
 
 Each content day starts with a one-hour lecture followed by six hours of paired labs. Review the required background in each section's README before that day.
