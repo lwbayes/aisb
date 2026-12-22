@@ -61,6 +61,7 @@ def main() -> None:
     (OUT / "assets").mkdir(exist_ok=True)
     shutil.copy(ASSETS / "reader.css", OUT / "assets" / "style.css")
     shutil.copy(ASSETS / "reader.js", OUT / "assets" / "render.js")
+    copy_vendor()
 
     rendered: dict[Path, str] = {}
     titles: dict[Path, str] = {}
@@ -90,6 +91,16 @@ def main() -> None:
             stale.unlink()
 
     print(f"Wrote {len(written)} pages to {OUT.relative_to(ROOT)}/")
+
+
+def copy_vendor() -> None:
+    """KaTeX 0.16.21 and Mermaid 11.4.1, so equations render without a CDN."""
+    vendor = ASSETS / "vendor"
+    katex_dst = OUT / "assets" / "katex"
+    if katex_dst.exists():
+        shutil.rmtree(katex_dst)
+    shutil.copytree(vendor / "katex", katex_dst)
+    shutil.copy(vendor / "mermaid.min.js", OUT / "assets" / "mermaid.min.js")
 
 
 def collect_sources() -> list[Path]:
@@ -405,19 +416,10 @@ def frame(title: str, body: str, prev_link: str | None, next_link: str | None, h
     nxt = next_link or ""
     scripts = ['<script src="assets/render.js" defer></script>']
     if has_math:
-        scripts.insert(
-            0,
-            '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css">',
-        )
-        scripts.insert(
-            1,
-            '<script src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js" defer></script>',
-        )
+        scripts.insert(0, '<link rel="stylesheet" href="assets/katex/katex.min.css">')
+        scripts.insert(1, '<script src="assets/katex/katex.min.js" defer></script>')
     if has_mermaid:
-        scripts.insert(
-            0,
-            '<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" defer></script>',
-        )
+        scripts.insert(0, '<script src="assets/mermaid.min.js" defer></script>')
     head_extra = "\n".join(scripts)
     return f"""<!DOCTYPE html>
 <html lang="en">
